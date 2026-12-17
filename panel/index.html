@@ -5590,28 +5590,19 @@ function imprimirPedido(id){
 
 // Cambia el tamaño de página que usa el navegador al imprimir. Por defecto
 // (sin nada aquí) se imprime en hoja normal, como siempre. Al imprimir un
-// ticket térmico, se inyecta una regla @page angosta justo antes de abrir
+// ticket térmico, se inyecta una regla @page justo antes de abrir
 // el diálogo de impresión, y se quita justo después para no afectar las
 // demás impresiones (reportes, etiquetas, hoja normal de un pedido).
-function fijarPapelImpresion(modo, reglas){
+// Ticket térmico: margen 0 y SIN tamaño de hoja. Con un tamaño fijo, si no
+// coincidía con el papel configurado en la impresora (p. ej. Xprinter XP-80
+// con rollo de 297 mm), Chrome centraba el ticket en ese papel y salía con
+// mucho blanco arriba y abajo. Sin tamaño, Chrome usa el papel de la
+// impresora y deja el ticket arriba; con el papel "Receipt" del controlador,
+// la impresora corta donde termina el texto. El margen 0 también evita que
+// Chrome imprima la fecha, el título y la dirección de la página.
+function fijarPapelImpresion(modo){
   const style = document.getElementById('print-page-style');
-  style.textContent = modo === 'termico' ? (reglas || '@page{ size: 80mm 200mm; margin: 2mm 4mm; }') : '';
-}
-// Antes se pedía "80mm auto", que el navegador no acepta (no se puede combinar
-// un ancho fijo con "auto"): lo ignoraba y usaba el papel elegido en la
-// ventana (a veces carta), y si el ticket era largo lo partía en dos hojas
-// que la impresora cortaba como si fueran dos tickets. Ahora se mide cada
-// ticket y se le da una hoja de 80 mm con su largo exacto: una sola pieza.
-function medidasTicketsTermicos(area){
-  const medir = document.createElement('div');
-  medir.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;visibility:hidden;pointer-events:none;';
-  medir.innerHTML = area.innerHTML;
-  document.body.appendChild(medir);
-  const pxPorMm = (medir.getBoundingClientRect().width || 302) / 80;
-  const alturas = [...medir.querySelectorAll('.print-ticket')]
-    .map(el => Math.ceil(el.getBoundingClientRect().height / pxPorMm) + 10); // + márgenes y colchón
-  medir.remove();
-  return alturas;
+  style.textContent = modo === 'termico' ? '@page{ margin: 0; }' : '';
 }
 let imprimiendoTermico = false;
 
@@ -5625,13 +5616,7 @@ function imprimirTicketsTermicos(pedidos){
   setTimeout(()=>{ imprimiendoTermico = false; }, 2500);
   const area = document.getElementById('print-area');
   area.innerHTML = pedidos.map(p=>pedidoPrintTicketHTML(p, true)).join('');
-  const alturas = medidasTicketsTermicos(area);
-  const tickets = [...area.querySelectorAll('.print-ticket')];
-  // Una hoja con nombre por ticket (Chrome/Edge). Respaldo para navegadores
-  // sin hojas con nombre (Safari): todas del largo del ticket más alto.
-  const reglas = [`@page{ size: 80mm ${Math.max(60, ...alturas)}mm; margin: 2mm 4mm; }`]
-    .concat(tickets.map((el, i) => { el.style.setProperty('page', 'ticket' + i); return `@page ticket${i}{ size: 80mm ${Math.max(60, alturas[i])}mm; margin: 2mm 4mm; }`; }));
-  fijarPapelImpresion('termico', reglas.join('\n'));
+  fijarPapelImpresion('termico');
   function volverANormal(){
     fijarPapelImpresion('normal');
     window.removeEventListener('afterprint', volverANormal);
