@@ -1,1 +1,43 @@
-# Almacen
+# Almacén
+
+Sistema de inventario de BETO'S COFFEE: almacén central y cuatro sucursales
+(COBACH, CENTRO, CBTIS y SUCURSAL 35), sobre Supabase.
+
+## Qué hay aquí
+
+| Carpeta | Qué es | Quién lo usa |
+|---|---|---|
+| `panel/` | Panel del almacén: stock, pedidos de sucursales, stock objetivo, reportes, tickets térmicos | Administrador (computadora o iPhone) |
+| `pedidos/` | App de Pedidos: hacer pedido, "Mi bodega" (salida de turno, recibir pedidos, conteo), pedido sugerido, avisos | Sucursales (teléfono) |
+| `escaner/` | Escáner del almacén: entradas y salidas con QR propios y códigos de barras de proveedor | Almacén (teléfono) |
+| `supabase/sql/` | Cambios a la base de datos (07 al 12) | Se corren en Supabase → SQL Editor |
+| `supabase/edge-function/` | Función `recordatorio-pedidos`: aviso diario y "Ya hay disponible" por notificación push | Supabase → Edge Functions |
+
+Cada app es una sola página HTML. Se publica subiendo su carpeta al hosting.
+
+## Orden de instalación de la base de datos
+
+Correr en Supabase → SQL Editor, en este orden. Todos se pueden volver a
+correr sin romper nada.
+
+1. `07-preparar-pedido.sql`: preparar o revertir un pedido en una sola transacción.
+2. `08-pedidos-sin-duplicados.sql`: un pedido no se guarda dos veces.
+3. `09-escaner-codigos-de-barras.sql`: códigos de barras y registro seguro del escáner (necesita el 07).
+4. `10-avisos-disponible.sql`: aviso de "Ya hay disponible" (usa los secretos del Vault `pedidos_push_function_url` y `pedidos_push_cron_secret`).
+5. `11-bodega-sucursal-turnos.sql`: stock objetivo y salida de turno de cada sucursal.
+6. `12-empaque-surtido.sql`: empaque de surtido para redondear el pedido sugerido.
+
+Los SQL anteriores al 07 (tablas base, cuentas, push) se instalaron antes de
+este repositorio y no están aquí.
+
+## Pendiente de agregar
+
+- `pedidos/push.js`, `pedidos/push-config.js` y `pedidos/retry-fetch.js`: la
+  app de Pedidos los carga junto a su `index.html`.
+
+## Seguridad
+
+Las apps solo llevan la clave **pública** (`anon`) de Supabase; lo protege la
+seguridad por filas (RLS) de la base de datos. Nunca subir aquí la clave
+`service_role`, el `CRON_SECRET` ni las llaves VAPID privadas: viven en los
+secretos de Supabase.
