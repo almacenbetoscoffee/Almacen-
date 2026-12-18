@@ -733,6 +733,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
         <div class="cat-chips" id="categoria-chips"></div>
         <div class="manual-list" id="lista-busqueda"></div>
       </div>
+      <p class="ux-tip">Toca un producto de los que más pides, elige una categoría o escanea el código del producto.</p>
 
       <div id="ux-sheet" class="ux-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="ux-sheet-t">
       <div class="ux-sheet-dim" onclick="uxCerrarRevision()"></div>
@@ -2321,6 +2322,12 @@ html,body{overflow-x:clip;max-width:100%}
 
 /* El emoji original escondido se queda dentro de su ícono (si no, ensancha la página en iPhone) */
 .ui-icon{position:relative}
+
+/* Encabezado debajo de la barra de estado del iPhone y fijo arriba al desplazarse */
+.topbar{position:sticky!important;top:0!important;z-index:40!important;padding-top:calc(12px + env(safe-area-inset-top,0px))!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.ux-search input{padding:0 14px!important}
+.ux-tip{color:var(--s);font-size:14px;text-align:center;margin:18px 12px 0;line-height:1.5}
+body:has(#cart-bar:not(.hidden)) .ux-tip,body:has(#lista-busqueda>*) .ux-tip{display:none}
 </style>
 <script id="ux-nav">
 {
