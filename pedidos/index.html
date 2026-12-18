@@ -181,6 +181,28 @@ input[type=text]:focus, select:focus, textarea:focus{outline:none;border-color:v
 .historial-fecha{font-size:11.5px;color:var(--ink-muted);font-weight:700;white-space:nowrap;}
 .historial-items{font-size:13px;color:var(--ink-primary);line-height:1.5;}
 .historial-solicitante{font-size:11.5px;color:var(--ink-muted);margin-top:6px;}
+.hist-resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+.hist-resumen div{background:var(--card-soft);border:1px solid var(--border);border-radius:12px;padding:8px;text-align:center;}
+.hist-resumen b{display:block;font-size:18px;color:var(--ink-primary);}
+.hist-resumen span{font-size:11px;color:var(--ink-secondary);font-weight:700;}
+.hist-dia{font-size:12px;font-weight:800;color:var(--ink-secondary);text-transform:uppercase;letter-spacing:.06em;margin:18px 4px 8px;}
+.card.hist-card{padding:0;overflow:hidden;}
+.hist-card summary{list-style:none;cursor:pointer;padding:14px;display:flex;flex-direction:column;gap:6px;}
+.hist-card summary::-webkit-details-marker{display:none;}
+.hist-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.hist-meta{font-size:12px;color:var(--ink-secondary);}
+.hist-ver{font-size:11.5px;font-weight:800;color:#2a78d6;white-space:nowrap;}
+.hist-card[open] .hist-ver{display:none;}
+.hist-tabla{width:100%;border-collapse:collapse;font-size:13px;}
+.hist-tabla th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);text-align:right;padding:6px 14px;border-top:1px solid var(--border);}
+.hist-tabla th:first-child,.hist-tabla td:first-child{text-align:left;}
+.hist-tabla td{padding:7px 14px;border-top:1px solid var(--border);text-align:right;color:var(--ink-primary);}
+.hist-falta{color:#c0392b;font-weight:800;}
+.hist-nota{margin:0 14px 12px;padding:8px 10px;background:var(--card-soft);border-radius:10px;font-size:12.5px;color:var(--ink-secondary);}
+.pill.info{background:#e8f0fe;color:#1f5fbf;}
+.pedido-hoy-aviso{background:#fff8e6;border:1px solid #f3d28b;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#7a5200;line-height:1.45;}
+.pedido-hoy-aviso b{color:#5c3d00;}
+.cart-ya-pedido{font-size:11px;color:#9a6700;font-weight:700;}
 
 /* barra fija de envío: siempre alcanzable sin hacer scroll hasta el final */
 .cart-bar{
@@ -505,6 +527,7 @@ button:focus-visible{outline:3px solid #347de9;outline-offset:3px;}
 
       <div class="card">
         <div class="section-title" id="titulo-carrito">🛒 Tu pedido</div>
+        <div id="pedido-hoy-aviso" class="pedido-hoy-aviso hidden"></div>
         <div id="carrito-list"><div class="cart-empty">Aún no has agregado productos.</div></div>
       </div>
 
@@ -733,6 +756,19 @@ async function mostrarHistorial(){
   await cargarHistorial();
 }
 
+function fechaLarga(iso){
+  if(!iso) return '';
+  const hoyIso = fechaLocalISO();
+  const ayer = new Date(); ayer.setDate(ayer.getDate()-1);
+  if(iso===hoyIso) return 'Hoy';
+  if(iso===fechaLocalISO(ayer)) return 'Ayer';
+  const d = new Date(iso+'T12:00:00');
+  return d.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' });
+}
+function horaCorta(ts){
+  if(!ts) return '';
+  try{ return new Date(ts).toLocaleTimeString('es-MX', { hour:'numeric', minute:'2-digit' }); }catch(e){ return ''; }
+}
 async function cargarHistorial(){
   const sucursal = document.getElementById('f-sucursal').value || cargarPrefs().sucursal || '';
   document.getElementById('historial-sucursal').textContent = sucursal || '(selecciona una sucursal)';
@@ -741,28 +777,89 @@ async function cargarHistorial(){
     cont.innerHTML = '<div class="card"><div class="cart-empty">Selecciona tu sucursal en la pantalla principal para ver tus pedidos.</div></div>';
     return;
   }
-  cont.innerHTML = '<div class="card"><div class="cart-empty">Cargando...</div></div>';
+  if(!cont.children.length) cont.innerHTML = '<div class="card"><div class="cart-empty">Cargando...</div></div>';
   try{
-    const rows = await sbSelect('pedidos_sucursales', `select=*&sucursal=eq.${encodeURIComponent(sucursal)}&order=creado_en.desc&limit=20`);
+    const rows = await sbSelect('pedidos_sucursales', `select=id,fecha,creado_en,estado,items,notas,solicitante&sucursal=eq.${encodeURIComponent(sucursal)}&order=creado_en.desc&limit=40`);
     if(rows.length===0){
       cont.innerHTML = '<div class="card"><div class="cart-empty">Aún no has mandado pedidos desde esta sucursal.</div></div>';
       return;
     }
-    cont.innerHTML = rows.map(p => {
-      const prepDone = p.estado === 'Preparado';
-      const itemsTxt = (p.items||[]).map(it=>`${it.nombre} ×${it.cantidad}`).join(', ');
-      return `<div class="card historial-item">
-        <div class="historial-top">
-          <span class="pill ${prepDone?'ok':'warn'}">${prepDone?'PREPARADO':'PENDIENTE'}</span>
-          <span class="historial-fecha">${escapeHtml(p.fecha||'')}</span>
-        </div>
-        <div class="historial-items">${escapeHtml(itemsTxt)}</div>
-        ${p.solicitante ? `<div class="historial-solicitante">Pedido por ${escapeHtml(p.solicitante)}</div>` : ''}
-      </div>`;
-    }).join('');
+    let recibidos = new Set();
+    const prep = rows.filter(p=>p.estado==='Preparado');
+    if(prep.length){
+      try{
+        const r = await sbSelect('branch_receipts', `select=order_id&order_id=in.(${encodeURIComponent(prep.map(p=>String(p.id)).join(','))})`);
+        recibidos = new Set((r||[]).map(x=>String(x.order_id)));
+      }catch(e){}
+    }
+    const estadoDe = p => p.estado!=='Preparado' ? 'pendiente' : (recibidos.has(String(p.id)) ? 'recibido' : 'camino');
+    const cuenta = { pendiente:0, camino:0, recibido:0 };
+    rows.forEach(p=>{ cuenta[estadoDe(p)]++; });
+    const resumen = `<div class="card"><div class="hist-resumen">
+        <div><b>${cuenta.pendiente}</b><span>⏳ Sin preparar</span></div>
+        <div><b>${cuenta.camino}</b><span>🚚 En camino</span></div>
+        <div><b>${cuenta.recibido}</b><span>✅ Recibidos</span></div>
+      </div></div>`;
+    let html = '', diaActual = null;
+    rows.forEach(p=>{
+      if(p.fecha!==diaActual){ diaActual = p.fecha; html += `<div class="hist-dia">${escapeHtml(fechaLarga(p.fecha))}</div>`; }
+      const est = estadoDe(p);
+      const pill = est==='pendiente' ? '<span class="pill warn">⏳ SIN PREPARAR</span>'
+                 : est==='camino' ? '<span class="pill info">🚚 EN CAMINO</span>'
+                 : '<span class="pill ok">✅ RECIBIDO</span>';
+      const items = Array.isArray(p.items) ? p.items : [];
+      const unidades = items.reduce((a,it)=>a+(Number(it.cantidad)||0),0);
+      const conEntrega = p.estado==='Preparado' && items.some(it=>it.entregado!==undefined);
+      const faltan = conEntrega ? items.filter(it=>Number(it.entregado||0) < Number(it.cantidad||0)).length : 0;
+      const filas = items.map(it=>{
+        const pedido = Number(it.cantidad)||0;
+        if(!conEntrega) return `<tr><td>${escapeHtml(it.nombre||'')}</td><td>${pedido}</td></tr>`;
+        const ent = Number(it.entregado)||0;
+        return `<tr><td>${escapeHtml(it.nombre||'')}</td><td>${pedido}</td><td class="${ent<pedido?'hist-falta':''}">${ent}${ent<pedido?' (faltó '+(pedido-ent)+')':''}</td></tr>`;
+      }).join('');
+      const abierto = est==='pendiente' || p.fecha===fechaLocalISO();
+      html += `<details class="card hist-card"${abierto?' open':''}>
+        <summary>
+          <div class="hist-fila">${pill}<span class="historial-fecha">${escapeHtml(horaCorta(p.creado_en))}</span></div>
+          <div class="hist-fila"><span class="hist-meta"><b>${items.length}</b> producto${items.length===1?'':'s'} · ${unidades} unidades${faltan?` · <span class="hist-falta">faltaron ${faltan}</span>`:''}</span><span class="hist-ver">Ver ▾</span></div>
+          ${p.solicitante ? `<div class="historial-solicitante">Pedido por ${escapeHtml(p.solicitante)}</div>` : ''}
+        </summary>
+        <table class="hist-tabla"><thead><tr><th>Producto</th><th>Pediste</th>${conEntrega?'<th>Llegó</th>':''}</tr></thead><tbody>${filas}</tbody></table>
+        ${p.notas ? `<div class="hist-nota">📝 ${escapeHtml(p.notas)}</div>` : ''}
+      </details>`;
+    });
+    cont.innerHTML = resumen + html;
   }catch(err){
     cont.innerHTML = `<div class="card"><div class="cart-empty">No se pudo cargar: ${escapeHtml(err.message)}</div></div>`;
   }
+}
+
+/* ===== PEDIDO DE HOY =====
+   Si ya se mandó un pedido hoy y el almacén aún no lo prepara, lo que se
+   envíe ahora se junta con ese en Supabase (14-unir-pedidos-mismo-dia.sql).
+   Aquí solo se avisa, para que pongan la cantidad TOTAL de cada producto. */
+let pedidoHoy = null;
+async function cargarPedidoHoy(){
+  try{
+    if(typeof accountProfile==='undefined' || !accountProfile) return;
+    const suc = encodeURIComponent(accountBranch());
+    const rows = await sbSelect('pedidos_sucursales', `select=id,items,creado_en&sucursal=eq.${suc}&fecha=eq.${fechaLocalISO()}&estado=eq.Pendiente&order=creado_en.desc&limit=1`);
+    pedidoHoy = (rows && rows[0]) || null;
+  }catch(e){ /* sin señal: se conserva lo último conocido */ }
+  renderCarrito();
+}
+function cantidadYaPedidaHoy(productoId){
+  if(!pedidoHoy || !Array.isArray(pedidoHoy.items)) return 0;
+  const it = pedidoHoy.items.find(x=>Number(x.productoId)===Number(productoId));
+  return it ? Number(it.cantidad)||0 : 0;
+}
+function renderAvisoPedidoHoy(){
+  const el = document.getElementById('pedido-hoy-aviso');
+  if(!el) return;
+  if(modo!=='pedido' || !pedidoHoy){ el.classList.add('hidden'); return; }
+  const n = (pedidoHoy.items||[]).length;
+  el.innerHTML = `📦 <b>Ya enviaste un pedido hoy</b> (${n} producto${n===1?'':'s'}${pedidoHoy.creado_en?', a las '+escapeHtml(horaCorta(pedidoHoy.creado_en)):''}) y el almacén todavía no lo prepara.<br>Lo que mandes ahora <b>se junta con ese mismo pedido</b>. Si un producto ya estaba, pon la <b>cantidad total</b> que necesitas (no solo lo que falta).`;
+  el.classList.remove('hidden');
 }
 
 async function sbFetch(path, options={}){
@@ -1045,6 +1142,7 @@ function programarRefrescoHistorial(){
     if(!document.getElementById('pantalla-historial').classList.contains('hidden')) cargarHistorial();
     // Un pedido cambió (preparado, nuevo…): lo que va en camino y lo sugerido cambian.
     if(typeof cargarBodega==='function') cargarBodega();
+    cargarPedidoHoy();
   }, 700);
 }
 
@@ -1189,6 +1287,7 @@ function quitarDelCarrito(id){
 
 function renderCarrito(){
   renderAvisosDisponibles();
+  renderAvisoPedidoHoy();
   if(modo!=="pedido"){document.getElementById("cart-bar").classList.add("hidden");return;}
   const cont = document.getElementById('carrito-list');
   const barra = document.getElementById('cart-bar');
@@ -1200,7 +1299,7 @@ function renderCarrito(){
   const totalUnidades = carrito.reduce((a,c)=>a+c.cantidad,0);
   cont.innerHTML = carrito.map(c => `
     <div class="cart-item">
-      <div><div class="n">${escapeHtml(c.nombre)}</div><div class="c">${escapeHtml(c.categoria)} ${modo==='pedido' ? pillStockCarrito(c) : ''}</div></div>
+      <div><div class="n">${escapeHtml(c.nombre)}</div><div class="c">${escapeHtml(c.categoria)} ${modo==='pedido' ? pillStockCarrito(c) : ''}${modo==='pedido' && cantidadYaPedidaHoy(c.productoId) ? `<span class="cart-ya-pedido">Hoy ya pediste ${cantidadYaPedidaHoy(c.productoId)}</span>` : ''}</div></div>
       <div class="qty-stepper">
         <button type="button" onclick="ajustarCarrito(${c.productoId},-1)">−</button>
         <input type="number" inputmode="numeric" pattern="[0-9]*" min="${modo==='existencia' ? 0 : 1}" value="${c.cantidad}" onfocus="this.select()" onchange="editarCantidadCarrito(${c.productoId}, this.value)">
@@ -1293,6 +1392,7 @@ async function enviarPedido(){
     fecha: fechaLocalISO()
   };
 
+  const seJunta = esPedido && !!pedidoHoy;
   let enviado = false;
   enviandoPedido = true;
   mostrarEnviando(true);
@@ -1311,11 +1411,13 @@ async function enviarPedido(){
   }
 
   document.getElementById('conf-icono').textContent = esPedido ? '✅' : '📊';
-  document.getElementById('conf-titulo').textContent = esPedido ? '¡Pedido enviado!' : '¡Existencias registradas!';
+  document.getElementById('conf-titulo').textContent = esPedido ? (seJunta ? '¡Se agregó a tu pedido de hoy!' : '¡Pedido enviado!') : '¡Existencias registradas!';
   document.getElementById('btn-otro').innerHTML = esPedido ? '➕ Hacer otro pedido' : '➕ Reportar otra sucursal';
   document.getElementById('conf-resumen').textContent = esPedido
     ? (enviado
-        ? `Se envió tu pedido de ${carrito.length} producto(s) para ${sucursal}. El almacén ya puede verlo.`
+        ? (seJunta
+            ? `Tus ${carrito.length} producto(s) se juntaron con el pedido que ya habías mandado hoy para ${sucursal}. El almacén lo ve como un solo pedido.`
+            : `Se envió tu pedido de ${carrito.length} producto(s) para ${sucursal}. El almacén ya puede verlo.`)
         : `Tu pedido de ${carrito.length} producto(s) para ${sucursal} quedó guardado en este dispositivo y se enviará solo en cuanto haya conexión.`)
     : (enviado
         ? `Se registraron tus existencias de ${carrito.length} producto(s) para ${sucursal}. El almacén ya puede verlas.`
@@ -1323,6 +1425,7 @@ async function enviarPedido(){
 
   if(esPedido) marcarAvisosDelCarrito();
   carrito = [];
+  if(esPedido && enviado) cargarPedidoHoy();
   detenerEscaneo();
   document.getElementById('pantalla-principal').classList.add('hidden');
   document.getElementById('pantalla-confirmacion').classList.remove('hidden');
@@ -1594,7 +1697,7 @@ PREFS_KEY += ':'+profile.user_id;
 FREQ_KEY += ':'+profile.user_id;
 MARCA_CACHE_KEY += ':'+profile.user_id;
 BI_PREFIX += profile.user_id+':';
-await inicializarApp();accountApplyBranch();biChoose();
+await inicializarApp();accountApplyBranch();biChoose();cargarPedidoHoy();
   }
   accountApplyBranch();
   document.body.classList.add('account-ready');
