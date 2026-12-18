@@ -571,7 +571,6 @@ Deno.serve(async (req)=>{
         }
       },
       generationConfig: {
-        temperature: 0.2,
         maxOutputTokens: 2048
       }
     });
@@ -607,38 +606,48 @@ Deno.serve(async (req)=>{
       return part;
     }));
     // Se reenvían las partes del modelo tal cual (incluye thoughtSignature si la trae).
-    const final = await askGemini(key, [
-      model,
-      ...models.filter((m)=>m !== model)
-    ], {
-      systemInstruction,
-      contents: [
-        ...contents,
-        {
-          role: 'model',
-          parts: modelParts
+    const pedirFinal = (modo, tokens)=>askGemini(key, [
+        model,
+        ...models.filter((m)=>m !== model)
+      ], {
+        systemInstruction,
+        contents: [
+          ...contents,
+          {
+            role: 'model',
+            parts: modelParts
+          },
+          {
+            role: 'user',
+            parts: responseParts
+          }
+        ],
+        tools,
+        toolConfig: {
+          functionCallingConfig: {
+            mode: modo
+          }
         },
-        {
-          role: 'user',
-          parts: responseParts
+        generationConfig: {
+          maxOutputTokens: tokens
         }
-      ],
-      tools,
-      toolConfig: {
-        functionCallingConfig: {
-          mode: 'NONE'
-        }
-      },
-      generationConfig: {
-        temperature: 0.2,
-        maxOutputTokens: 4096
-      }
-    });
-    const finalCandidate = candidateOf(final.body);
-    const answer = answerText(finalCandidate);
+      });
+    let final = await pedirFinal('NONE', 8192);
+    let finalCandidate = candidateOf(final.body);
+    let answer = answerText(finalCandidate);
+    if (!answer && finalCandidate.finishReason !== 'SAFETY') {
+      // Segundo intento con otra configuración antes de rendirse.
+      console.warn('Respuesta final vacía', final.model, finalCandidate.finishReason ?? 'sin motivo');
+      final = await pedirFinal('AUTO', 12000);
+      finalCandidate = candidateOf(final.body);
+      answer = answerText(finalCandidate);
+    }
     if (!answer) {
       if (finalCandidate.finishReason === 'SAFETY') throw new AppError('Gemini bloqueó la respuesta por sus filtros. Reformula la pregunta.', 422);
-      throw new AppError('La IA no terminó su respuesta. Vuelve a intentarlo.', 503);
+      const tipos = [
+        ...new Set(partsOf(finalCandidate).map((p)=>p.functionCall ? 'llamada' : p.thought ? 'razonamiento' : typeof p.text === 'string' ? 'texto vacío' : Object.keys(p)[0] ?? '?'))
+      ].join('+') || 'sin partes';
+      throw new AppError(`La IA no terminó su respuesta. Vuelve a intentarlo. (Gemini: ${finalCandidate.finishReason ?? 'sin motivo'} · ${tipos} · modelo ${final.model})`, 503);
     }
     return json({
       ok: true,
@@ -647,7 +656,7 @@ Deno.serve(async (req)=>{
       fuentes: [
         ...names
       ],
-      modelo: model,
+      modelo: final.model,
       solo_lectura: true
     });
   } catch (err) {
