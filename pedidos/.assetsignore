@@ -1,4 +1,5 @@
 # Archivos de la carpeta que NO se publican en el Worker "pedido-sucursales".
+# Todo lo demas (index.html, push.js, sw.js, iconos...) si se publica.
 wrangler.jsonc
 .assetsignore
 .wrangler
