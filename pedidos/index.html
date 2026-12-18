@@ -602,11 +602,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
 <div id="account-status"><strong id="account-label"></strong><button type="button" data-account-logout>Cerrar sesión</button></div>
 
   <div class="topbar">
-    <h1><span class="logo" id="brand-icono">📋</span> <span class="brand-txt"><span id="brand-titulo">Pedido a Almacén</span><span class="brand-negocio-sub" id="brand-negocio-sub"></span></span></h1>
+    <h1><span class="logo" id="brand-icono">📋</span> <span class="brand-txt"><span id="brand-titulo">Pedido a Almacén</span><span class="brand-negocio-sub" id="brand-negocio-sub"></span></span><span class="ux-head"><small id="ux-kicker">Pedido al almacén</small><strong id="ux-titulo">Pedir</strong></span></h1>
     <div style="display:flex;align-items:center;gap:8px;">
       <span class="sync-badge" id="sync-badge">0 pendientes</span>
-      <button onclick="mostrarHistorial()" title="Mis pedidos">🧾</button>
-      <button onclick="mostrarConfig()" title="Conexión">⚙️</button>
+      <button id="ux-refresh" class="hidden" onclick="cargarHistorial()" title="Actualizar" aria-label="Actualizar">🔄</button>
     </div>
   </div>
 
@@ -619,6 +618,19 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
         <p id="cfg-status">Esta app se conecta sola a la base de datos del almacén (Supabase) — no hay nada que pegar ni configurar.</p>
         <button class="btn btn-primary" onclick="reintentarConexion()">🔄 Reintentar conexión</button>
       </div>
+<details class="card" id="push-panel" >
+ <summary style="cursor:pointer;font-weight:700;min-height:44px;line-height:44px">Avisos de pedidos</summary>
+ <p class="hint" style="margin:8px 0 16px">Un recordatorio diario si tu sucursal todavía no ha enviado un pedido. Se revisa cada hora.</p>
+ <p id="push-assignment" class="hint" role="status" style="margin-bottom:12px">Consultando el horario asignado.</p>
+ <label for="push-time">Hora del recordatorio</label><select id="push-time" disabled></select>
+ <label for="push-tz" style="margin-top:12px">Zona horaria</label><select id="push-tz" disabled></select>
+ <div style="display:grid;gap:10px;margin-top:16px">
+  <button type="button" class="btn btn-primary" id="push-enable" disabled>Activar avisos</button>
+  <button type="button" class="btn btn-secondary" id="push-test" disabled>Enviar prueba</button>
+  <button type="button" class="btn btn-secondary" id="push-disable" disabled>Desactivar en este dispositivo</button>
+ </div>
+ <p id="push-status" role="status" aria-live="polite" class="hint" style="margin-top:12px;overflow-wrap:anywhere">Preparando avisos.</p>
+</details>
       <div class="card">
         <h2 style="font-size:16px;margin-bottom:12px;">Apariencia</h2>
         <div class="caja-tema" role="group" aria-label="Tema">
@@ -630,7 +642,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
           </div>
         </div>
       </div>
-      <button class="link-btn" onclick="volverAPrincipal()" style="width:100%;text-align:center;">← Volver</button>
+      <div class="card ux-cuenta"><h2 style="font-size:16px;margin-bottom:6px;">Cuenta</h2><p class="hint" id="ux-cuenta-txt">Sesión de esta sucursal guardada en este teléfono.</p><button type="button" class="btn btn-secondary" data-account-logout>Cerrar sesión</button></div>
     </div>
 
     <!-- MIS PEDIDOS (estado) -->
@@ -651,19 +663,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
     <div id="pantalla-principal" class="hidden">
 
 
-<details class="card" id="push-panel" style="margin-bottom:16px">
- <summary style="cursor:pointer;font-weight:700;min-height:44px;line-height:44px">Avisos de pedidos</summary>
- <p class="hint" style="margin:8px 0 16px">Un recordatorio diario si tu sucursal todavía no ha enviado un pedido. Se revisa cada hora.</p>
- <p id="push-assignment" class="hint" role="status" style="margin-bottom:12px">Consultando el horario asignado.</p>
- <label for="push-time">Hora del recordatorio</label><select id="push-time" disabled></select>
- <label for="push-tz" style="margin-top:12px">Zona horaria</label><select id="push-tz" disabled></select>
- <div style="display:grid;gap:10px;margin-top:16px">
-  <button type="button" class="btn btn-primary" id="push-enable" disabled>Activar avisos</button>
-  <button type="button" class="btn btn-secondary" id="push-test" disabled>Enviar prueba</button>
-  <button type="button" class="btn btn-secondary" id="push-disable" disabled>Desactivar en este dispositivo</button>
- </div>
- <p id="push-status" role="status" aria-live="polite" class="hint" style="margin-top:12px;overflow-wrap:anywhere">Preparando avisos.</p>
-</details>
+
 
       <div class="mode-toggle">
         <button type="button" class="mode-btn active" id="btn-modo-pedido" onclick="cambiarModo('pedido')">📦 Hacer pedido</button>
@@ -717,27 +717,27 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
             <option>COBACH</option><option>CENTRO</option><option>CBTIS</option><option>SUCURSAL 35</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom:0;">
-          <label>Tu nombre (opcional)</label>
-          <input type="text" id="f-solicitante" placeholder="¿Quién lo registra?">
-        </div>
+
       </div>
 
       <div class="card">
         <div class="section-title" id="titulo-agregar">🔎 Agregar productos al pedido</div>
-        <div class="cat-chips" id="frecuentes-chips"></div>
-
-        <div id="reader-wrap"><div id="reader"></div></div>
-        <div class="scan-btn-row">
-          <button class="btn btn-secondary" id="btn-escanear" onclick="iniciarEscaneo()">📷 Escanear código</button>
-          <button class="btn btn-secondary hidden" id="btn-detener-escaneo" onclick="detenerEscaneo()">✕ Cancelar</button>
+        <div class="ux-search">
+          <input type="search" id="buscar" placeholder="Buscar producto" aria-label="Buscar producto" oninput="renderBusqueda()">
+          <button class="btn btn-secondary" id="btn-escanear" onclick="iniciarEscaneo()" aria-label="Escanear código" title="Escanear código">📷</button>
+          <button class="btn btn-secondary hidden" id="btn-detener-escaneo" onclick="detenerEscaneo()" aria-label="Cancelar escaneo">✕</button>
         </div>
-
-        <input type="text" id="buscar" placeholder="O busca un producto por nombre..." oninput="renderBusqueda()">
+        <div id="reader-wrap"><div id="reader"></div></div>
+        <div class="ux-lbl" id="ux-frec-lbl">Lo que más pides</div>
+        <div class="cat-chips" id="frecuentes-chips"></div>
         <div class="cat-chips" id="categoria-chips"></div>
         <div class="manual-list" id="lista-busqueda"></div>
       </div>
 
+      <div id="ux-sheet" class="ux-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="ux-sheet-t">
+      <div class="ux-sheet-dim" onclick="uxCerrarRevision()"></div>
+      <div class="ux-sheet-in">
+      <div class="ux-sheet-hd"><span class="ux-grab"></span><h3 id="ux-sheet-t">Revisa tu pedido</h3><button type="button" class="ux-x" onclick="uxCerrarRevision()" aria-label="Seguir agregando">✕</button></div>
       <div class="card">
         <div class="section-title" id="titulo-carrito">🛒 Tu pedido</div>
         <div id="pedido-hoy-aviso" class="pedido-hoy-aviso hidden"></div>
@@ -748,15 +748,18 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
         <label>Notas para el almacén (opcional)</label>
         <textarea id="f-notas" rows="3" placeholder="Ej. urgente para el fin de semana..."></textarea>
       </div>
+      <div class="card ux-nombre"><label for="f-solicitante">¿Quién lo pide? (opcional)</label><input type="text" id="f-solicitante" placeholder="Tu nombre"></div>
+      <button class="btn btn-success" id="btn-enviar" onclick="enviarPedido()">📨 Enviar pedido</button>
+      </div>
+      </div>
 
-      <button class="link-btn" onclick="mostrarConfig()" style="width:100%;text-align:center;margin-top:10px;">⚙️ Cambiar backend / reconectar</button>
     </div>
 
 </div>
     <!-- BARRA FIJA DE ENVÍO: siempre alcanzable, sin tener que hacer scroll hasta abajo -->
     <div class="cart-bar hidden" id="cart-bar">
       <div class="cart-bar-summary" id="cart-bar-summary"></div>
-      <button class="btn btn-success" id="btn-enviar" onclick="enviarPedido()">📨 Enviar pedido</button>
+      <button class="btn btn-success" id="ux-revisar" onclick="uxAbrirRevision()">Revisar y enviar</button>
     </div>
 
     <!-- CONFIRMACIÓN -->
@@ -2221,6 +2224,275 @@ async function bodGuardarConteo(){
 
 // Por si la sesión ya estaba lista cuando cargó este código.
 if(typeof accountProfile!=='undefined' && accountProfile && productos.length) cargarBodega();
+</script>
+<nav id="ux-tabs" aria-label="Secciones">
+ <button type="button" data-tab="pedir" onclick="uxIr('pedir')"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Pedir</span></button>
+ <button type="button" data-tab="pedidos" onclick="uxIr('pedidos')"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Mis pedidos</span><b id="ux-badge" class="hidden"></b></button>
+ <button type="button" data-tab="bodega" onclick="uxIr('bodega')"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3zM8 20v-6h8v6"/></svg><span>Bodega</span></button>
+ <button type="button" data-tab="ajustes" onclick="uxIr('ajustes')"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ajustes</span></button>
+</nav>
+<style id="ux-nav-style">
+/* Navegación por pestañas y pantallas de una sola tarea */
+#account-status,.mode-toggle,#modo-hint,#titulo-agregar,#bodega .bi-hero,#pantalla-historial>.card:first-child,#pantalla-historial>.link-btn,.ux-sheet #titulo-carrito{display:none!important}
+body[data-account-mode=branch] #daily-order>.card:has(#f-sucursal:disabled){display:none!important}
+.topbar h1 .brand-txt{display:none!important}
+.ux-head{display:flex;flex-direction:column;line-height:1.15;min-width:0;margin-left:2px}
+.ux-head small{font-size:12px;color:var(--s);font-weight:500;letter-spacing:0}
+.ux-head strong{font-size:20px;font-weight:700;color:var(--i);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.container{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))!important}
+
+/* Buscador con cámara */
+.ux-search{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.ux-search input{flex:1;margin:0!important;min-height:48px;font-size:16px!important}
+.ux-search .btn{width:48px!important;min-width:48px;height:48px;min-height:48px;padding:0!important;flex:none;display:grid!important;place-items:center;border-radius:14px!important;margin:0!important}
+.ux-search .btn.hidden{display:none!important}
+#btn-escanear{background:var(--pr)!important;color:var(--pri)!important;border-color:var(--pr)!important}
+#btn-escanear .ui-icon,#btn-detener-escaneo .ui-icon{color:inherit!important;margin:0!important}
+.ux-lbl{font-size:12px;font-weight:600;color:var(--s);margin:2px 0 6px}
+#ux-frec-lbl:has(+ #frecuentes-chips:empty){display:none}
+
+/* Barra de pestañas */
+#ux-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--l);padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+#ux-tabs button{position:relative;background:none;border:0;display:grid;justify-items:center;align-content:center;gap:2px;padding:6px 2px;min-height:54px;color:var(--s);font:500 11px/1.2 "DM Sans",system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#ux-tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#ux-tabs button.on{color:var(--i);font-weight:700}
+#ux-tabs button.on svg{stroke-width:2.3}
+#ux-tabs button:focus-visible{outline:2px solid var(--a);outline-offset:-4px;border-radius:12px}
+#ux-badge{position:absolute;top:3px;left:calc(50% + 6px);background:#c2410c;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:0 5px;line-height:16px;min-width:16px;text-align:center}
+#ux-badge.hidden{display:none}
+
+/* Carrito fijo arriba de las pestañas */
+.cart-bar{left:max(12px,env(safe-area-inset-left,0px))!important;right:max(12px,env(safe-area-inset-right,0px))!important;bottom:calc(70px + env(safe-area-inset-bottom,0px))!important;flex-direction:row!important;gap:10px!important;max-width:560px;margin:0 auto;background:var(--pr)!important;color:var(--pri)!important;border:0!important;border-radius:18px!important;padding:10px 10px 10px 16px!important;box-shadow:0 14px 30px -12px rgba(0,0,0,.55)!important;z-index:55!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.cart-bar-summary{color:var(--pri)!important;opacity:.85;text-align:left!important;font-size:13px!important;white-space:normal!important;flex:1 1 auto!important}
+#ux-revisar{width:auto!important;flex:none!important;min-height:46px!important;padding:10px 16px!important;font-size:15px!important;border-radius:13px!important}
+.toast-root{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important}
+
+/* Hoja de revisión */
+.ux-sheet{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;justify-content:flex-end}
+.ux-sheet.hidden{display:none!important}
+.ux-sheet-dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.ux-sheet-in{position:relative;background:var(--pg);border-radius:24px 24px 0 0;max-height:90vh;max-height:90dvh;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom,0px));width:100%;max-width:600px;margin:0 auto;overscroll-behavior:contain;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+.ux-sheet-hd{position:sticky;top:0;background:var(--pg);display:flex;align-items:center;gap:8px;padding:18px 0 12px;z-index:2}
+.ux-grab{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:40px;height:5px;border-radius:9px;background:var(--l2)}
+.ux-sheet-hd h3{font-size:20px;margin:0;flex:1;color:var(--i)}
+.ux-x{width:44px;height:44px;border-radius:50%;border:1px solid var(--l);background:var(--bg);color:var(--i);display:grid;place-items:center;cursor:pointer;flex:none}
+.ux-sheet .card{margin-bottom:12px!important}
+.ux-nombre label{display:block;margin-bottom:6px}
+.ux-sheet #btn-enviar{width:100%;min-height:56px;font-size:16px!important;border-radius:16px!important}
+body.ux-sheet-open{overflow:hidden}
+body.ux-sheet-open .cart-bar{display:none!important}
+
+/* Mis pedidos: contadores como filtros y filas compactas */
+.ux-seg-card{padding:4px!important;background:var(--sf)!important;border:0!important;box-shadow:none!important;border-radius:16px!important;margin-bottom:14px!important}
+.ux-seg-card .hist-resumen{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;margin:0!important}
+.ux-seg-card .hist-resumen>div{background:transparent!important;border-radius:12px!important;padding:8px 4px!important;cursor:pointer;text-align:center;display:grid;gap:0;min-height:56px;align-content:center}
+.ux-seg-card .hist-resumen>div[aria-pressed=true]{background:var(--bg)!important;box-shadow:0 1px 4px rgba(0,0,0,.14)!important}
+.ux-seg-card .hist-resumen>div:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+.ux-seg-card .hist-resumen b{font-size:20px!important;line-height:1.1}
+.ux-seg-card .hist-resumen span{font-size:12px!important;white-space:nowrap;color:var(--s)}
+.ux-seg-card .hist-resumen span .ui-icon{display:none!important}
+#historial-lista [hidden]{display:none!important}
+#historial-lista .hist-card{padding:12px 14px!important;margin-bottom:8px!important}
+#historial-lista .hist-dia{margin:14px 2px 8px!important}
+.ux-vacio{text-align:center;color:var(--s);padding:20px 8px}
+
+/* Bodega: tareas que se abren una por una */
+.ux-task{padding:0!important;overflow:hidden;margin-bottom:10px!important}
+.ux-task-h{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;background:none;border:0;color:var(--i);text-align:left;cursor:pointer;font:inherit;min-height:68px}
+.ux-num{width:32px;height:32px;border-radius:50%;background:var(--sf);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none;color:var(--i)}
+.ux-task.done .ux-num{background:var(--a);color:var(--ai);font-size:0}
+.ux-task.done .ux-num::after{content:"";width:12px;height:6px;border-left:2.4px solid currentColor;border-bottom:2.4px solid currentColor;transform:translateY(-2px) rotate(-45deg)}
+.ux-tt{flex:1;display:grid;min-width:0}
+.ux-tt b{font-size:16px;font-weight:700}
+.ux-tt small{font-size:13px;color:var(--s)}
+.ux-chev{width:20px;height:20px;fill:none;stroke:var(--s);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;transition:transform .2s}
+.ux-task.open .ux-chev{transform:rotate(90deg)}
+.ux-task-body{display:none;padding:0 16px 16px}
+.ux-task.open .ux-task-body{display:block}
+@media (prefers-reduced-motion:reduce){.ux-chev{transition:none}}
+
+</style>
+<script id="ux-nav">
+{
+const $ = id => document.getElementById(id);
+let uxTab = 'pedir', uxFiltro = '';
+const titulos = { pedir:['Pedido al almacén', null], pedidos:[null, 'Mis pedidos'], bodega:[null, 'Mi bodega'], ajustes:[null, 'Ajustes'] };
+const suc = () => (($('f-sucursal') || {}).value || '');
+
+function uxHead(){
+  const t = titulos[uxTab], s = suc() || 'Tu sucursal';
+  $('ux-kicker').textContent = t[0] || s;
+  $('ux-titulo').textContent = t[1] || s;
+  document.querySelectorAll('#ux-tabs button').forEach(b => {
+    const on = b.dataset.tab === uxTab;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('ux-refresh').classList.toggle('hidden', uxTab !== 'pedidos');
+}
+const envolver = (nombre, despues) => {
+  const orig = window[nombre];
+  if (typeof orig !== 'function') return;
+  window[nombre] = function(...args){ const r = orig.apply(this, args); despues(...args); return r; };
+};
+envolver('mostrarHistorial', () => { uxTab = 'pedidos'; uxHead(); });
+envolver('mostrarConfig', () => { uxTab = 'ajustes'; uxHead(); });
+envolver('cambiarModo', m => { uxTab = m === 'bodega' ? 'bodega' : 'pedir'; uxHead(); });
+envolver('volverAPrincipal', () => { uxTab = (typeof modo !== 'undefined' && modo === 'bodega') ? 'bodega' : 'pedir'; uxHead(); });
+
+window.uxIr = function(t){
+  uxCerrarRevision();
+  if (t === 'pedir' || t === 'bodega'){ volverAPrincipal(); cambiarModo(t === 'pedir' ? 'pedido' : 'bodega'); }
+  else if (t === 'pedidos') mostrarHistorial();
+  else mostrarConfig();
+  uxTab = t; uxHead();
+  window.scrollTo(0, 0);
+};
+
+/* Hoja "Revisa tu pedido" */
+window.uxAbrirRevision = function(){
+  if (typeof carrito === 'undefined' || !carrito.length) return;
+  $('ux-sheet').classList.remove('hidden');
+  document.body.classList.add('ux-sheet-open');
+  const t = $('ux-sheet-t'); if (t){ t.tabIndex = -1; t.style.outline = 'none'; t.focus({ preventScroll:true }); }
+};
+window.uxCerrarRevision = function(){
+  const sh = $('ux-sheet'); if (!sh) return;
+  sh.classList.add('hidden');
+  document.body.classList.remove('ux-sheet-open');
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ux-sheet').classList.contains('hidden')) uxCerrarRevision(); });
+envolver('renderCarrito', () => { if (typeof carrito !== 'undefined' && !carrito.length) uxCerrarRevision(); });
+const enviarOrig = window.enviarPedido;
+if (typeof enviarOrig === 'function'){
+  window.enviarPedido = async function(...args){
+    const r = await enviarOrig.apply(this, args);
+    if (!carrito.length || !$('pantalla-confirmacion').classList.contains('hidden')) uxCerrarRevision();
+    uxBadge();
+    return r;
+  };
+}
+
+/* Contador de pedidos sin preparar en la pestaña */
+function pintarBadge(n){
+  const b = $('ux-badge');
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.classList.toggle('hidden', !n);
+  b.setAttribute('aria-label', n + ' sin preparar');
+}
+async function uxBadge(){
+  const s = suc();
+  if (!s || typeof sbSelect !== 'function') return;
+  try{
+    const r = await sbSelect('pedidos_sucursales', `select=id&sucursal=eq.${encodeURIComponent(s)}&estado=neq.Preparado&limit=100`);
+    pintarBadge((r || []).length);
+  }catch(e){}
+}
+
+/* Mis pedidos: filtros y filas cerradas */
+const histOrig = window.cargarHistorial;
+if (typeof histOrig === 'function'){
+  window.cargarHistorial = async function(...args){ const r = await histOrig.apply(this, args); uxHist(); return r; };
+}
+function uxHist(){
+  const c = $('historial-lista'), res = c.querySelector('.hist-resumen');
+  if (!res) return;
+  const claves = ['warn', 'info', 'ok'];
+  res.closest('.card').classList.add('ux-seg-card');
+  [...res.children].forEach((d, i) => {
+    d.setAttribute('role', 'button'); d.tabIndex = 0; d.dataset.f = claves[i];
+    d.onclick = () => { uxFiltro = uxFiltro === claves[i] ? '' : claves[i]; uxAplicar(); };
+    d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); d.click(); } };
+  });
+  c.querySelectorAll('.hist-card').forEach(k => {
+    k.open = false;
+    const p = k.querySelector('.pill');
+    k.dataset.f = !p ? '' : p.classList.contains('warn') ? 'warn' : p.classList.contains('info') ? 'info' : 'ok';
+  });
+  const n = res.children[0] && res.children[0].querySelector('b');
+  if (n) pintarBadge(Number(n.textContent) || 0);
+  uxAplicar();
+}
+function uxAplicar(){
+  const c = $('historial-lista');
+  c.querySelectorAll('.hist-resumen>div').forEach(d => d.setAttribute('aria-pressed', String(d.dataset.f === uxFiltro)));
+  let visibles = 0;
+  c.querySelectorAll('.hist-card').forEach(k => { k.hidden = !!uxFiltro && k.dataset.f !== uxFiltro; if (!k.hidden) visibles++; });
+  c.querySelectorAll('.hist-dia').forEach(h => {
+    let n = h.nextElementSibling, ver = false;
+    while (n && !n.classList.contains('hist-dia')){ if (n.classList.contains('hist-card') && !n.hidden) ver = true; n = n.nextElementSibling; }
+    h.hidden = !ver;
+  });
+  let vacio = c.querySelector('.ux-vacio');
+  if (!visibles && uxFiltro){
+    if (!vacio){ vacio = document.createElement('p'); vacio.className = 'ux-vacio'; c.appendChild(vacio); }
+    vacio.textContent = 'No hay pedidos con este estado. Toca el filtro otra vez para ver todos.';
+    vacio.hidden = false;
+  } else if (vacio) vacio.hidden = true;
+}
+
+/* Bodega: tres tareas que se abren una por una */
+const tareas = [
+  ['bod-salida-card', 'Salida del turno', 'Lo que sacas a la barra al empezar'],
+  ['bod-recibir-card', 'Recibir pedidos', 'Confirma lo que te llegó'],
+  ['bod-conteo-card', 'Conteo de bodega', 'Para empezar y una vez por semana']
+];
+function abrirTarea(id, desplazar){
+  tareas.forEach(([o]) => { const x = $(o); if (x){ x.classList.remove('open'); const h = x.querySelector('.ux-task-h'); if (h) h.setAttribute('aria-expanded', 'false'); } });
+  const c = $(id); if (!c) return;
+  c.classList.add('open');
+  c.querySelector('.ux-task-h').setAttribute('aria-expanded', 'true');
+  if (desplazar) c.scrollIntoView({ block:'start', behavior:'smooth' });
+}
+function uxTareas(){
+  tareas.forEach(([id, titulo, sub], i) => {
+    const c = $(id);
+    if (!c || c.dataset.ux) return;
+    c.dataset.ux = '1';
+    c.classList.add('ux-task');
+    const st = c.querySelector('.section-title'); if (st) st.classList.add('hidden');
+    const cuerpo = document.createElement('div');
+    cuerpo.className = 'ux-task-body';
+    cuerpo.id = id + '-cuerpo';
+    while (c.firstChild) cuerpo.appendChild(c.firstChild);
+    const h = document.createElement('button');
+    h.type = 'button'; h.className = 'ux-task-h';
+    h.setAttribute('aria-expanded', 'false'); h.setAttribute('aria-controls', cuerpo.id);
+    h.innerHTML = `<span class="ux-num" aria-hidden="true">${i + 1}</span><span class="ux-tt"><b>${titulo}</b><small data-sub>${sub}</small></span><svg class="ux-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+    h.onclick = () => { if (c.classList.contains('open')){ c.classList.remove('open'); h.setAttribute('aria-expanded', 'false'); } else abrirTarea(id, true); };
+    c.append(h, cuerpo);
+  });
+}
+function marcar(i, hecho, texto){
+  const c = $(tareas[i][0]); if (!c) return;
+  c.classList.toggle('done', hecho);
+  const s = c.querySelector('[data-sub]'); if (s) s.textContent = texto;
+}
+function uxEstadoBodega(){
+  const info = ($('bod-salida-info') || {}).textContent || '';
+  const hecho = /^Ya registraste/.test(info);
+  const btn = document.querySelector('.bod-turnos button.active');
+  const turno = btn ? btn.textContent.replace(/\s+/g, ' ').trim() : '';
+  marcar(0, hecho, (hecho ? 'Registrada hoy' : 'Pendiente') + (turno ? ' · ' + turno : ''));
+  const n = document.querySelectorAll('#bod-recibir-lista .bod-recibir').length;
+  marcar(1, !n, n ? `${n} pedido${n > 1 ? 's' : ''} por confirmar` : 'Nada por recibir');
+  const est = $('bod-estado');
+  if (est && !est.classList.contains('hidden') && /conteo inicial/.test(est.textContent) && !document.querySelector('.ux-task.open')) abrirTarea('bod-conteo-card', false);
+}
+envolver('renderBodega', () => { uxTareas(); uxEstadoBodega(); });
+
+/* Sucursal en el encabezado y la cuenta en Ajustes */
+envolver('accountApplyBranch', () => {
+  uxHead(); uxBadge();
+  const l = $('account-label'), t = $('ux-cuenta-txt');
+  if (l && t && l.textContent.trim()) t.textContent = l.textContent.trim();
+});
+
+uxTareas();
+uxHead();
+uxBadge();
+}
+
 </script>
 <script src="./push.js"></script>
 </body>
