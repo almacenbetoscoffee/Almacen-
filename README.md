@@ -15,21 +15,28 @@ Sistema de inventario de BETO'S COFFEE: almacén central y cuatro sucursales
 
 Cada app es una sola página HTML.
 
-## Publicación (Cloudflare Pages)
+## Publicación (Cloudflare Workers)
 
-Cada carpeta es un proyecto de Cloudflare Pages conectado a este
-repositorio: al guardar un cambio en `main`, Cloudflare publica la app sola
-en uno o dos minutos. No hay que subir archivos a mano.
+Cada app es un Worker de Cloudflare conectado a este repositorio. Al guardar
+un cambio en `main`, Cloudflare publica la app sola en uno o dos minutos, en
+la misma dirección de siempre. No hay que subir archivos a mano.
 
-| Proyecto | Directorio de salida | Comando de compilación |
+| Carpeta | Worker | Archivo de configuración |
 |---|---|---|
-| Panel | `panel` | (vacío) |
-| Pedidos | `pedidos` | (vacío) |
-| Escáner | `escaner` | (vacío) |
+| `panel/` | `inventario` | `panel/wrangler.jsonc` |
+| `escaner/` | `scaner-almacen` | `escaner/wrangler.jsonc` |
+| `pedidos/` | `pedido-sucursales` | pendiente (faltan archivos, ver abajo) |
 
-En cada proyecto, en *Build watch paths*, incluir solo su carpeta (por
-ejemplo `panel/*`) para que un cambio en una app no vuelva a publicar las
-otras.
+En Cloudflare, en cada Worker: **Settings → Build → Connect** al repositorio,
+rama `main`, **Root directory** con la carpeta de la app (`panel` o
+`escaner`), **Build command** vacío y **Deploy command** `npx wrangler deploy`.
+En **Build watch paths** poner solo su carpeta (por ejemplo `panel/*`) para
+que un cambio en una app no vuelva a publicar las otras.
+
+El nombre (`name`) de cada `wrangler.jsonc` tiene que ser igual al del
+Worker; si no coincide, Cloudflare rechaza la publicación y la app queda
+como estaba. `.assetsignore` evita que el archivo de configuración se
+publique.
 
 El escáner antes se llamaba `escaner-inventario-sucursales.html`; el archivo
 `escaner/_redirects` manda esa dirección vieja a la nueva.
@@ -53,8 +60,8 @@ este repositorio y no están aquí.
 
 - `pedidos/push.js`, `pedidos/push-config.js`, `pedidos/retry-fetch.js`,
   `pedidos/manifest.webmanifest` y `pedidos/icon-192.png`: la app de Pedidos
-  los carga junto a su `index.html`. Sin ellos no se debe conectar Pedidos a
-  Cloudflare Pages.
+  los carga junto a su `index.html`. Sin ellos no se debe conectar el Worker
+  `pedido-sucursales` a este repositorio.
 
 ## Seguridad
 

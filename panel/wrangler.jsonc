@@ -1,0 +1,7 @@
+// Publicación automática del panel en el Worker "inventario" de Cloudflare.
+// Cloudflare lee este archivo al recibir un cambio de GitHub.
+{
+  "name": "inventario",
+  "compatibility_date": "2025-11-01",
+  "assets": { "directory": "." }
+}

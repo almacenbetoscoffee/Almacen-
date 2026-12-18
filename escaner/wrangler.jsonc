@@ -1,0 +1,7 @@
+// Publicación automática del escáner en el Worker "scaner-almacen" de Cloudflare.
+// Cloudflare lee este archivo al recibir un cambio de GitHub.
+{
+  "name": "scaner-almacen",
+  "compatibility_date": "2025-11-01",
+  "assets": { "directory": "." }
+}
