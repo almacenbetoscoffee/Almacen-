@@ -4349,6 +4349,61 @@ th{background:var(--sf)!important;}
     </section>
 
     <!-- PEDIDOS DE SUCURSALES -->
+<style id="msj-panel-style">
+.mp{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.mp-sucs{display:flex;flex-direction:column;gap:4px;background:var(--bg);border:1px solid var(--l);border-radius:16px;padding:6px}
+.mp-suc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;border-radius:11px;padding:10px 12px;font:inherit;color:var(--i);cursor:pointer}
+.mp-suc:hover{background:var(--sf)}
+.mp-suc[aria-selected="true"]{background:var(--pr);color:var(--pri)}
+.mp-suc b{font-weight:600;font-size:14px}
+.mp-suc small{display:block;font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.mp-suc .mp-n{margin-left:auto;background:#c2410c;color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;min-width:20px;text-align:center}
+.mp-conv{background:var(--bg);border:1px solid var(--l);border-radius:16px;display:flex;flex-direction:column;min-height:420px;max-height:calc(100vh - 220px);overflow:hidden}
+.mp-hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--l)}
+.mp-hd strong{font-size:16px}
+.mp-hd span{font-size:12px;color:var(--s);margin-left:auto}
+.mp-lista{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:14px 18px;background:var(--sf)}
+.mp-dia{align-self:center;font-size:12px;font-weight:600;color:var(--s);background:var(--bg);border-radius:99px;padding:3px 12px;margin:10px 0 4px}
+.mp-dia::first-letter{text-transform:uppercase}
+.mp-m{max-width:72%;padding:9px 13px 7px;border-radius:16px;line-height:1.4;font-size:14px;overflow-wrap:anywhere}
+.mp-m.ellos{align-self:flex-start;background:var(--bg);border:1px solid var(--l);color:var(--i);border-bottom-left-radius:5px}
+.mp-m.yo{align-self:flex-end;background:var(--pr);color:var(--pri);border-bottom-right-radius:5px}
+.mp-m.enviando{opacity:.6}.mp-m.error{background:var(--badb);color:var(--bad);cursor:pointer}
+.mp-m .msj-txt{white-space:pre-wrap}
+.mp-meta{font-size:11px;opacity:.72;margin-top:3px}.mp-m.yo .mp-meta{text-align:right}
+.mp-vacio{color:var(--s);text-align:center;font-size:14px;line-height:1.5;margin:auto 20px}
+.mp-form{border-top:1px solid var(--l);padding:10px 14px;display:grid;gap:8px}
+.mp-fila{display:flex;gap:8px;align-items:flex-end}
+.mp-fila textarea{flex:1;min-width:0;min-height:44px;max-height:140px;resize:none;border:1px solid var(--l2);border-radius:12px;padding:11px 14px;font:inherit;font-size:15px;background:var(--bg);color:var(--i)}
+.mp-todas{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--s);cursor:pointer}
+.mp-todas input{width:16px;height:16px;accent-color:var(--a)}
+@media (max-width:820px){
+  .mp{grid-template-columns:1fr;gap:10px}
+  .mp-sucs{flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:4px}
+  .mp-sucs::-webkit-scrollbar{display:none}
+  .mp-suc{width:auto;flex:none;padding:8px 12px}
+  .mp-suc small{display:none}
+  .mp-conv{max-height:none;min-height:0}
+  .mp-lista{max-height:58vh;min-height:300px}
+  .mp-m{max-width:85%}
+}
+</style>
+<section class="view" id="view-mensajes">
+  <div class="mp">
+    <div class="mp-sucs" id="mp-sucs" role="tablist" aria-label="Sucursales"></div>
+    <div class="mp-conv">
+      <div class="mp-hd"><strong id="mp-titulo">Sucursal</strong><span id="mp-estado"></span></div>
+      <div class="mp-lista" id="mp-lista" aria-live="polite"></div>
+      <form class="mp-form" onsubmit="msjPanelEnviar(event)">
+        <div class="mp-fila">
+          <textarea id="mp-texto" rows="1" maxlength="1000" placeholder="Escribe un mensaje…" aria-label="Mensaje"></textarea>
+          <button type="submit" class="btn btn-primary">Enviar</button>
+        </div>
+        <label class="mp-todas"><input type="checkbox" id="mp-todas"> Mandar a todas las sucursales</label>
+      </form>
+    </div>
+  </div>
+</section>
     <section class="view" id="view-pedidos-sucursales">
 <details id="admin-push-schedules" class="aps-panel">
  <summary><span class="aps-symbol" aria-hidden="true">◷</span><span>Horarios de avisos<small>Asigna la hora de cada sucursal</small></span></summary>
@@ -5496,6 +5551,7 @@ const VISTAS = [
   {id:'pedidos-sucursales', label:'Pedidos de Sucursales', icon:'📥', sub:'Pedidos que hacen tus compañeros desde las sucursales'},
   {id:'existencias-sucursales', label:'Existencias de Sucursales', icon:'📊', sub:'Lo que reportan tus compañeros que tienen en cada sucursal'},
   {id:'objetivos-sucursales', label:'Stock objetivo', icon:'🎯', sub:'Cuánto debe tener la bodega de cada sucursal; con esto se arma su pedido sugerido'},
+  {id:'mensajes', label:'Mensajes', icon:'💬', sub:'Conversación con cada sucursal; les llega notificación a sus teléfonos'},
   {id:'movimientos', label:'Movimientos', icon:'🔁', sub:'Consola, entradas, salidas, pedidos y recibos'},
   {id:'stock', label:'Stock', icon:'📈', sub:'Estado actual de todos los productos'},
   {id:'reportes', label:'Reportes', icon:'🧾', sub:'Reporte mensual de insumos: entradas, salidas y stock'},
@@ -5526,6 +5582,7 @@ const GRUPOS = [
     {id:'existencias-sucursales', label:'Existencias'},
     {id:'objetivos-sucursales', label:'Stock objetivo'}
   ]},
+  {id:'mensajes', label:'Mensajes', icon:'💬', badgeFn:()=>window.msjPanelNoLeidos ? window.msjPanelNoLeidos() : 0, vistas:['mensajes']},
   {id:'movimientos', label:'Movimientos', icon:'🔁', vistas:['movimientos']},
   {id:'armar-pedido', label:'Armar pedido', icon:'🛒', badgeFn:()=>calcularSugerenciaPedido().length, vistas:['armar-pedido']},
   {id:'stock-alertas', label:'Stock y alertas', icon:'📈', badgeFn:()=>contarAlertas(), vistas:[
@@ -8905,6 +8962,168 @@ window.addEventListener('resize', ()=>{
 });
 </script>
 
+<script id="msj-panel">
+/* Mensajes con las sucursales (requiere SQL 15). Les llega notificación push al teléfono. */
+{
+const $ = id => document.getElementById(id);
+let todos = [], actual = SUCURSALES[0], sinTabla = false, cargando = false, canal = null, primera = true;
+const enVista = () => $('view-mensajes').classList.contains('active');
+const visible = () => document.visibilityState === 'visible';
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+const hora = d => new Date(d).toLocaleTimeString('es-MX', { hour:'numeric', minute:'2-digit' });
+function dia(d){
+  const x = new Date(d), hoy = new Date(), ayer = new Date(); ayer.setDate(hoy.getDate() - 1);
+  if (x.toDateString() === hoy.toDateString()) return 'Hoy';
+  if (x.toDateString() === ayer.toDateString()) return 'Ayer';
+  return x.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' });
+}
+const esSinTabla = e => /mensajes|PGRST20|42P01|does not exist|schema cache/i.test(String(e && e.message));
+const noLeidos = s => todos.filter(m => m.sucursal === s && m.de === 'sucursal' && !m.leido_en).length;
+window.msjPanelNoLeidos = () => SUCURSALES.reduce((n, s) => n + noLeidos(s), 0);
+
+function pintarSucs(){
+  const c = $('mp-sucs'); c.textContent = '';
+  for (const s of SUCURSALES){
+    const ult = todos.filter(m => m.sucursal === s).pop();
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'mp-suc'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(s === actual));
+    const t = document.createElement('span'); const nb = document.createElement('b'); nb.textContent = s;
+    const sm = document.createElement('small'); sm.textContent = ult ? (ult.de === 'almacen' ? 'Tú: ' : '') + ult.texto : 'Sin mensajes';
+    t.append(nb, sm); b.appendChild(t);
+    const n = noLeidos(s);
+    if (n){ const k = document.createElement('span'); k.className = 'mp-n'; k.textContent = n; k.setAttribute('aria-label', n + ' sin leer'); b.appendChild(k); }
+    b.onclick = () => { actual = s; primera = true; pintar(); marcarLeidos(); };
+    c.appendChild(b);
+  }
+}
+function pintar(){
+  pintarSucs();
+  $('mp-titulo').textContent = actual;
+  const c = $('mp-lista');
+  const abajo = c.scrollTop + c.clientHeight >= c.scrollHeight - 80;
+  c.textContent = '';
+  const vacio = t => { const p = document.createElement('p'); p.className = 'mp-vacio'; p.textContent = t; c.appendChild(p); };
+  if (sinTabla){ vacio('Falta activar los mensajes: corre el archivo 15-mensajes.sql en Supabase → SQL Editor.'); $('mp-estado').textContent = ''; return; }
+  const lista = todos.filter(m => m.sucursal === actual);
+  const ultSuc = lista.filter(m => m.de === 'sucursal').pop();
+  $('mp-estado').textContent = ultSuc ? 'Último mensaje de la sucursal: ' + dia(ultSuc.creado_en).toLowerCase() + ', ' + hora(ultSuc.creado_en) : '';
+  if (!lista.length){ vacio('Todavía no hay mensajes con ' + actual + '. Lo que escribas aquí les llega como notificación a sus teléfonos.'); return; }
+  let ult = '';
+  for (const m of lista){
+    const d = dia(m.creado_en);
+    if (d !== ult){ ult = d; const h = document.createElement('div'); h.className = 'mp-dia'; h.textContent = d; c.appendChild(h); }
+    const b = document.createElement('div');
+    b.className = 'mp-m ' + (m.de === 'almacen' ? 'yo' : 'ellos') + (m.pendiente ? ' enviando' : '') + (m.error ? ' error' : '');
+    const t = document.createElement('div'); t.className = 'msj-txt'; t.textContent = m.texto;
+    const meta = document.createElement('div'); meta.className = 'mp-meta';
+    meta.textContent = (m.de === 'almacen' ? 'Almacén' : (m.autor || m.sucursal)) + ' · ' +
+      (m.pendiente ? 'Enviando…' : m.error ? 'No se envió. Clic para reintentar' : hora(m.creado_en)) +
+      (m.de === 'almacen' && m.leido_en ? ' · Visto' : '');
+    if (m.error){ b.tabIndex = 0; b.setAttribute('role', 'button'); b.onclick = () => enviar([m]); }
+    b.append(t, meta); c.appendChild(b);
+  }
+  if (abajo || primera){ primera = false; c.scrollTop = c.scrollHeight; }
+}
+async function marcarLeidos(){
+  if (!enVista() || !visible() || !noLeidos(actual)) return;
+  const s = actual;
+  try{
+    await sbFetch('rpc/mensajes_marcar_leidos', { method:'POST', body: JSON.stringify({ p_sucursal: s }) });
+    const ahora = new Date().toISOString();
+    todos.forEach(m => { if (m.sucursal === s && m.de === 'sucursal' && !m.leido_en) m.leido_en = ahora; });
+    pintarSucs(); actualizarBadges();
+  }catch(e){}
+}
+async function cargar(){
+  if (cargando || typeof accountProfile === 'undefined' || !accountProfile) return;
+  cargando = true;
+  try{
+    const r = await sbSelect('mensajes', 'select=id,sucursal,de,autor,texto,creado_en,leido_en,cliente_id&order=creado_en.desc,id.desc&limit=500');
+    sinTabla = false;
+    const locales = todos.filter(m => (m.pendiente || m.error) && !(r || []).some(x => x.cliente_id === m.cliente_id));
+    todos = (r || []).reverse().concat(locales);
+  }catch(e){ if (esSinTabla(e)) sinTabla = true; }
+  cargando = false;
+  actualizarBadges();
+  if (enVista()){ pintar(); marcarLeidos(); }
+}
+async function enviar(lista){
+  lista.forEach(m => { m.pendiente = true; m.error = false; });
+  if (enVista()) pintar();
+  try{
+    const r = await sbFetch('mensajes?on_conflict=cliente_id', { method:'POST',
+      headers:{ 'Prefer':'return=representation,resolution=ignore-duplicates' },
+      body: JSON.stringify(lista.map(m => ({ sucursal:m.sucursal, de:'almacen', autor:'Almacén', texto:m.texto, cliente_id:m.cliente_id }))) });
+    for (const fila of (r || [])){
+      const i = todos.findIndex(m => m.cliente_id === fila.cliente_id);
+      if (todos.some(m => m.id === fila.id)){ if (i >= 0 && !todos[i].id) todos.splice(i, 1); }
+      else if (i >= 0) todos[i] = fila;
+    }
+    lista.forEach(m => { m.pendiente = false; });
+    if ((r || []).length < lista.length) cargar();
+  }catch(e){
+    lista.forEach(m => { m.pendiente = false; m.error = true; });
+    if (esSinTabla(e)) sinTabla = true;
+    toast('No se pudo enviar el mensaje. Revisa tu conexión.', 'error');
+  }
+  if (enVista()) pintar();
+}
+window.msjPanelEnviar = function(ev){
+  if (ev) ev.preventDefault();
+  const ta = $('mp-texto'), texto = ta.value.trim();
+  if (!texto || sinTabla) return;
+  const destinos = $('mp-todas').checked ? SUCURSALES : [actual];
+  const ahora = new Date().toISOString();
+  const lista = destinos.map(s => ({ cliente_id: uid(), sucursal: s, de:'almacen', autor:'Almacén', texto: texto.slice(0, 1000), creado_en: ahora }));
+  todos.push(...lista);
+  ta.value = ''; ajustar(); $('mp-todas').checked = false; primera = true;
+  enviar(lista);
+  if (destinos.length > 1) toast('Mensaje enviado a ' + destinos.length + ' sucursales');
+  ta.focus();
+};
+function ajustar(){ const ta = $('mp-texto'); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; }
+
+function alCambio(p){
+  const n = p.new || {};
+  if (p.eventType === 'INSERT'){
+    if (!todos.some(m => m.id === n.id)){
+      const i = todos.findIndex(m => m.cliente_id && m.cliente_id === n.cliente_id);
+      if (i >= 0) todos[i] = n; else todos.push(n);
+      if (n.de === 'sucursal' && !(enVista() && visible() && actual === n.sucursal))
+        toast('💬 ' + n.sucursal + ': ' + String(n.texto || '').slice(0, 70));
+    }
+  } else if (p.eventType === 'UPDATE'){
+    const i = todos.findIndex(m => m.id === n.id); if (i >= 0) todos[i] = { ...todos[i], ...n };
+  } else { cargar(); return; }
+  actualizarBadges();
+  if (enVista()){ pintar(); marcarLeidos(); }
+}
+function suscribir(){
+  try{
+    if (canal) getSbClient().removeChannel(canal);
+    canal = getSbClient().channel('mensajes-panel')
+      .on('postgres_changes', { event:'*', schema:'public', table:'mensajes' }, alCambio)
+      .subscribe();
+  }catch(e){}
+}
+/* Se conecta junto con el resto del tiempo real del panel */
+const suscribirOrig = window.suscribirRealtime;
+window.suscribirRealtime = function(...a){ const r = suscribirOrig.apply(this, a); suscribir(); cargar(); return r; };
+const irOrig = window.irAVista;
+window.irAVista = function(id, ...a){
+  const r = irOrig.call(this, id, ...a);
+  if (id === 'mensajes'){ const pend = SUCURSALES.find(noLeidos); if (pend && !noLeidos(actual)) actual = pend; primera = true; pintar(); cargar(); setTimeout(() => $('mp-texto').focus({ preventScroll:true }), 50); }
+  return r;
+};
+/* Respaldo por si el tiempo real se cae */
+const revisar = () => { if (visible() && typeof accountProfile !== 'undefined' && accountProfile) cargar(); };
+setInterval(revisar, 60000);
+document.addEventListener('visibilitychange', revisar);
+$('mp-texto').addEventListener('input', ajustar);
+$('mp-texto').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); msjPanelEnviar(); } });
+}
+</script>
+
 <!-- Inline SVG presentation layer; retains original text and event handlers. -->
 <script id="premium-icon-presentation">
 /* Visual enhancement only. It does not read or write inventory or application state. */
@@ -8921,7 +9140,7 @@ window.addEventListener('resize', ()=>{
   Object.assign(mapping, {"\u21a9":"undo","\u2600":"sun","\ud83c\udf19":"moon","\u26aa":"status","\u25a3":"stock","\u25f7":"clock","\u25a6":"store","\ud83d\udcc1":"document","\u2728":"sparkles","\ud83d\ude9a":"truck","\ud83c\udfaf":"gauge","\ud83d\udc4d":"tick"});
   const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp('(?:' + Object.keys(mapping).sort((a,b) => b.length-a.length).map(escapePattern).join('|') + ')[\\uFE0E\\uFE0F]?', 'gu');
-  const excluded = 'script,style,svg,canvas,textarea,input,select,option,code,pre,[contenteditable],.ui-icon,#print-area';
+  const excluded = 'script,style,svg,canvas,textarea,input,select,option,code,pre,[contenteditable],.ui-icon,#print-area,.msj-txt,.mp-suc small';
 
   function decorateText(node) {
     if (!node.parentElement || node.parentElement.closest(excluded)) return;

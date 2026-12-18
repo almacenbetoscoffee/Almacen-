@@ -660,6 +660,13 @@ input[type=checkbox],input[type=radio]{accent-color:var(--a);}
     </div>
 
     <!-- FORMULARIO -->
+    <div id="pantalla-mensajes" class="hidden">
+      <div id="msj-lista" class="msj-lista" aria-live="polite"></div>
+      <form id="msj-form" class="msj-form" onsubmit="msjEnviar(event)">
+        <textarea id="msj-texto" rows="1" maxlength="1000" placeholder="Escribe al almacén…" aria-label="Mensaje para el almacén"></textarea>
+        <button type="submit" aria-label="Enviar mensaje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button>
+      </form>
+    </div>
     <div id="pantalla-principal" class="hidden">
 
 
@@ -1957,7 +1964,7 @@ try{
   const mapping = {"✅": "check", "➕": "plus", "📋": "clipboard", "⚙": "settings", "🔄": "refresh", "📦": "stock", "▣": "lock", "🧾": "receipt", "🔎": "search", "📷": "camera", "🛒": "cart", "📨": "send", "⭐": "star", "🚚": "truck", "📝": "note", "🔔": "bell", "📊": "chart", "🏠": "home", "🏪": "store", "📤": "upload", "☀": "sun", "🌙": "moon", "📥": "download", "🔢": "numbers", "🏢": "building", "👍": "tick", "🤖": "sparkles", "⏳": "hourglass", "⌛": "hourglass"};
   const esc = v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp('(?:' + Object.keys(mapping).sort((a,b)=>b.length-a.length).map(esc).join('|') + ')[\\uFE0E\\uFE0F]?', 'gu');
-  const excluded = 'script,style,svg,textarea,input,select,option,code,pre,[contenteditable],.ui-icon';
+  const excluded = 'script,style,svg,textarea,input,select,option,code,pre,[contenteditable],.ui-icon,.msj-txt';
   function decorateText(node){
     if(!node.parentElement || node.parentElement.closest(excluded)) return;
     const text = node.nodeValue; pattern.lastIndex = 0;
@@ -2226,9 +2233,11 @@ async function bodGuardarConteo(){
 // Por si la sesión ya estaba lista cuando cargó este código.
 if(typeof accountProfile!=='undefined' && accountProfile && productos.length) cargarBodega();
 </script>
+<div id="msj-aviso" class="hidden" role="status"><span></span><button type="button" onclick="uxIr('mensajes')">Ver</button></div>
 <nav id="ux-tabs" aria-label="Secciones">
  <button type="button" data-tab="pedir" onclick="uxIr('pedir')"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg><span>Pedir</span></button>
  <button type="button" data-tab="pedidos" onclick="uxIr('pedidos')"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Mis pedidos</span><b id="ux-badge" class="hidden"></b></button>
+ <button type="button" data-tab="mensajes" onclick="uxIr('mensajes')"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-6 4z"/></svg><span>Mensajes</span><b id="ux-badge-msj" class="hidden"></b></button>
  <button type="button" data-tab="bodega" onclick="uxIr('bodega')"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3zM8 20v-6h8v6"/></svg><span>Bodega</span></button>
  <button type="button" data-tab="ajustes" onclick="uxIr('ajustes')"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ajustes</span></button>
 </nav>
@@ -2329,11 +2338,38 @@ html,body{overflow-x:clip;max-width:100%}
 .ux-tip{color:var(--s);font-size:14px;text-align:center;margin:18px 12px 0;line-height:1.5}
 body:has(#cart-bar:not(.hidden)) .ux-tip,body:has(#lista-busqueda>*) .ux-tip{display:none}
 </style>
+<style id="msj-style">
+#ux-tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+#ux-badge-msj{position:absolute;top:3px;left:calc(50% + 6px);background:#c2410c;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:0 5px;line-height:16px;min-width:16px;text-align:center}
+#ux-badge-msj.hidden,#msj-aviso.hidden{display:none}
+body.msj-on #cart-bar{display:none!important}
+#pantalla-mensajes{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.msj-lista{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px}
+.msj-dia{align-self:center;font-size:12px;font-weight:600;color:var(--s);background:var(--sf);border-radius:99px;padding:3px 12px;margin:12px 0 4px}
+.msj-dia::first-letter{text-transform:uppercase}
+.msj{max-width:82%;padding:9px 13px 7px;border-radius:18px;line-height:1.4;font-size:15px;overflow-wrap:anywhere}
+.msj.ellos{align-self:flex-start;background:var(--bg);border:1px solid var(--l);color:var(--i);border-bottom-left-radius:6px}
+.msj.yo{align-self:flex-end;background:var(--pr);color:var(--pri);border-bottom-right-radius:6px}
+.msj-txt{white-space:pre-wrap}
+.msj-meta{font-size:11px;opacity:.72;margin-top:3px}
+.msj.yo .msj-meta{text-align:right}
+.msj.enviando{opacity:.6}
+.msj.error{background:var(--badb);color:var(--bad);cursor:pointer}
+.msj-vacio{color:var(--s);text-align:center;font-size:14px;line-height:1.5;margin:40px 16px}
+.msj-form{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:55;display:flex;gap:8px;align-items:flex-end;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--pg) 94%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--l);max-width:600px;margin:0 auto;box-sizing:border-box}
+.msj-form textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:none;border:1px solid var(--l);border-radius:22px;padding:11px 16px;font:inherit;font-size:16px;line-height:1.3;background:var(--bg);color:var(--i);box-sizing:border-box}
+.msj-form textarea:focus{outline:2px solid var(--a);outline-offset:0;border-color:transparent}
+.msj-form button{width:44px;height:44px;border-radius:50%;border:0;background:var(--pr);color:var(--pri);display:grid;place-items:center;flex:none;cursor:pointer}
+.msj-form button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#msj-aviso{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:80;max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;background:var(--i);color:var(--pg);border-radius:16px;padding:10px 10px 10px 16px;box-shadow:0 14px 30px -12px rgba(0,0,0,.55);font-size:14px}
+#msj-aviso span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#msj-aviso button{border:0;background:var(--a);color:var(--ai);border-radius:10px;padding:8px 14px;font:600 14px "DM Sans",system-ui,sans-serif;cursor:pointer;flex:none}
+</style>
 <script id="ux-nav">
 {
 const $ = id => document.getElementById(id);
 let uxTab = 'pedir', uxFiltro = '';
-const titulos = { pedir:['Pedido al almacén', null], pedidos:[null, 'Mis pedidos'], bodega:[null, 'Mi bodega'], ajustes:[null, 'Ajustes'] };
+const titulos = { pedir:['Pedido al almacén', null], pedidos:[null, 'Mis pedidos'], mensajes:[null, 'Mensajes'], bodega:[null, 'Mi bodega'], ajustes:[null, 'Ajustes'] };
 const suc = () => (($('f-sucursal') || {}).value || '');
 
 function uxHead(){
@@ -2347,20 +2383,22 @@ function uxHead(){
   });
   $('ux-refresh').classList.toggle('hidden', uxTab !== 'pedidos');
 }
+const ocultarMsj = () => { const m = $('pantalla-mensajes'); if (m) m.classList.add('hidden'); document.body.classList.remove('msj-on'); };
 const envolver = (nombre, despues) => {
   const orig = window[nombre];
   if (typeof orig !== 'function') return;
   window[nombre] = function(...args){ const r = orig.apply(this, args); despues(...args); return r; };
 };
-envolver('mostrarHistorial', () => { uxTab = 'pedidos'; uxHead(); });
-envolver('mostrarConfig', () => { uxTab = 'ajustes'; uxHead(); });
-envolver('cambiarModo', m => { uxTab = m === 'bodega' ? 'bodega' : 'pedir'; uxHead(); });
-envolver('volverAPrincipal', () => { uxTab = (typeof modo !== 'undefined' && modo === 'bodega') ? 'bodega' : 'pedir'; uxHead(); });
+envolver('mostrarHistorial', () => { ocultarMsj(); uxTab = 'pedidos'; uxHead(); });
+envolver('mostrarConfig', () => { ocultarMsj(); uxTab = 'ajustes'; uxHead(); });
+envolver('cambiarModo', m => { ocultarMsj(); uxTab = m === 'bodega' ? 'bodega' : 'pedir'; uxHead(); });
+envolver('volverAPrincipal', () => { ocultarMsj(); uxTab = (typeof modo !== 'undefined' && modo === 'bodega') ? 'bodega' : 'pedir'; uxHead(); });
 
 window.uxIr = function(t){
   uxCerrarRevision();
   if (t === 'pedir' || t === 'bodega'){ volverAPrincipal(); cambiarModo(t === 'pedir' ? 'pedido' : 'bodega'); }
   else if (t === 'pedidos') mostrarHistorial();
+  else if (t === 'mensajes' && window.msjMostrar) window.msjMostrar();
   else mostrarConfig();
   uxTab = t; uxHead();
   window.scrollTo(0, 0);
@@ -2510,6 +2548,181 @@ uxHead();
 uxBadge();
 }
 
+</script>
+<script id="msj-pedidos">
+/* Mensajes con el almacén (requiere SQL 15). Una conversación por sucursal. */
+{
+const $ = id => document.getElementById(id);
+let msjs = [], cargando = false, canal = null, sinTabla = false, abrirAlEntrar = /[?&]tab=mensajes\b/.test(location.search);
+const suc = () => { try { return accountBranch(); } catch (e) { return ''; } };
+const enPantalla = () => !$('pantalla-mensajes').classList.contains('hidden');
+const visible = () => document.visibilityState === 'visible';
+const autor = () => (($('f-solicitante') || {}).value || '').trim().slice(0, 60);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+const hora = d => new Date(d).toLocaleTimeString('es-MX', { hour:'numeric', minute:'2-digit' });
+function dia(d){
+  const x = new Date(d), hoy = new Date(), ayer = new Date(); ayer.setDate(hoy.getDate() - 1);
+  if (x.toDateString() === hoy.toDateString()) return 'Hoy';
+  if (x.toDateString() === ayer.toDateString()) return 'Ayer';
+  return x.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' });
+}
+const esSinTabla = e => /mensajes|PGRST20|42P01|does not exist|schema cache/i.test(String(e && e.message));
+
+function vacio(txt){ const p = document.createElement('p'); p.className = 'msj-vacio'; p.textContent = txt; $('msj-lista').appendChild(p); }
+function pintar(){
+  const c = $('msj-lista'); if (!c) return;
+  const abajo = window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+  c.textContent = '';
+  if (sinTabla){ vacio('Los mensajes todavía no están activados. Avísale al almacén.'); return; }
+  if (!msjs.length){ vacio('Aquí puedes escribirle al almacén: dudas de un pedido, algo que falta o un aviso. Cuando te contesten te llega una notificación.'); return; }
+  let ult = '';
+  for (const m of msjs){
+    const d = dia(m.creado_en);
+    if (d !== ult){ ult = d; const h = document.createElement('div'); h.className = 'msj-dia'; h.textContent = d; c.appendChild(h); }
+    const b = document.createElement('div');
+    b.className = 'msj ' + (m.de === 'sucursal' ? 'yo' : 'ellos') + (m.pendiente ? ' enviando' : '') + (m.error ? ' error' : '');
+    const t = document.createElement('div'); t.className = 'msj-txt'; t.textContent = m.texto;
+    const meta = document.createElement('div'); meta.className = 'msj-meta';
+    meta.textContent = (m.de === 'almacen' ? 'Almacén' : (m.autor || 'Tú')) + ' · ' +
+      (m.pendiente ? 'Enviando…' : m.error ? 'No se envió. Toca para reintentar' : hora(m.creado_en)) +
+      (m.de === 'sucursal' && m.leido_en ? ' · Visto' : '');
+    if (m.error){ b.tabIndex = 0; b.setAttribute('role', 'button'); b.onclick = () => enviar(m); }
+    b.append(t, meta); c.appendChild(b);
+  }
+  if (abajo || pintar.primera){ pintar.primera = false; requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
+}
+function pintarBadge(n){
+  const b = $('ux-badge-msj'); if (!b) return;
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.classList.toggle('hidden', !n);
+  b.setAttribute('aria-label', n + ' mensajes sin leer');
+}
+async function contar(){
+  const s = suc(); if (!s || sinTabla) return;
+  try{
+    const r = await sbSelect('mensajes', `select=id&sucursal=eq.${encodeURIComponent(s)}&de=eq.almacen&leido_en=is.null&limit=100`);
+    pintarBadge((r || []).length);
+  }catch(e){ if (esSinTabla(e)) sinTabla = true; }
+}
+async function marcarLeidos(){
+  if (!visible() || !msjs.some(m => m.de === 'almacen' && !m.leido_en)) { pintarBadge(0); return; }
+  try{
+    await sbFetch('rpc/mensajes_marcar_leidos', { method:'POST', body:'{}' });
+    const ahora = new Date().toISOString();
+    msjs.forEach(m => { if (m.de === 'almacen' && !m.leido_en) m.leido_en = ahora; });
+    pintarBadge(0);
+  }catch(e){}
+}
+async function cargar(){
+  const s = suc(); if (!s || cargando) return; cargando = true;
+  try{
+    const r = await sbSelect('mensajes', `select=id,de,autor,texto,creado_en,leido_en,cliente_id&sucursal=eq.${encodeURIComponent(s)}&order=creado_en.desc,id.desc&limit=100`);
+    sinTabla = false;
+    const locales = msjs.filter(m => (m.pendiente || m.error) && !(r || []).some(x => x.cliente_id === m.cliente_id));
+    msjs = (r || []).reverse().concat(locales);
+  }catch(e){ if (esSinTabla(e)) sinTabla = true; }
+  cargando = false;
+  if (enPantalla()){ pintar(); marcarLeidos(); } else contar();
+}
+async function enviar(m){
+  m.pendiente = true; m.error = false; pintar();
+  try{
+    const r = await sbFetch('mensajes?on_conflict=cliente_id', { method:'POST',
+      headers:{ 'Prefer':'return=representation,resolution=ignore-duplicates' },
+      body: JSON.stringify({ sucursal: suc(), de:'sucursal', autor: m.autor, texto: m.texto, cliente_id: m.cliente_id }) });
+    const fila = r && r[0];
+    const i = msjs.indexOf(m);
+    if (fila && i >= 0){ if (msjs.some(x => x.id === fila.id)) msjs.splice(i, 1); else msjs[i] = fila; }
+    else { m.pendiente = false; cargar(); }
+  }catch(e){ m.pendiente = false; m.error = true; if (esSinTabla(e)) sinTabla = true; }
+  pintar();
+}
+window.msjEnviar = function(ev){
+  if (ev) ev.preventDefault();
+  const ta = $('msj-texto'), texto = ta.value.trim();
+  if (!texto || sinTabla) return;
+  ta.value = ''; ajustar();
+  const m = { cliente_id: uid(), de:'sucursal', autor: autor(), texto: texto.slice(0, 1000), creado_en: new Date().toISOString() };
+  msjs.push(m); pintar.primera = true;
+  enviar(m);
+  ta.focus();
+};
+function ajustar(){ const ta = $('msj-texto'); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
+
+window.msjMostrar = function(){
+  if (typeof detenerEscaneo === 'function') detenerEscaneo();
+  ['pantalla-config', 'pantalla-historial', 'pantalla-principal', 'pantalla-confirmacion', 'cart-bar'].forEach(id => { const e = $(id); if (e) e.classList.add('hidden'); });
+  $('pantalla-mensajes').classList.remove('hidden');
+  document.body.classList.add('msj-on');
+  ocultarAviso();
+  pintar.primera = true; pintar(); cargar();
+};
+
+/* Aviso dentro de la app cuando llega un mensaje y estás en otra pestaña */
+let avisoTimer = null;
+function ocultarAviso(){ const a = $('msj-aviso'); if (a) a.classList.add('hidden'); }
+function avisar(m){
+  const a = $('msj-aviso'); if (!a) return;
+  a.querySelector('span').textContent = 'Mensaje del almacén: ' + String(m.texto || '').slice(0, 80);
+  a.classList.remove('hidden');
+  clearTimeout(avisoTimer); avisoTimer = setTimeout(ocultarAviso, 9000);
+}
+
+function alCambio(p){
+  const n = p.new || {};
+  if (p.eventType === 'INSERT'){
+    if (!msjs.some(m => m.id === n.id)){
+      const i = msjs.findIndex(m => m.cliente_id && m.cliente_id === n.cliente_id);
+      if (i >= 0) msjs[i] = n; else msjs.push(n);
+    }
+    if (n.de === 'almacen'){
+      if (enPantalla() && visible()) marcarLeidos(); else { contar(); if (!enPantalla()) avisar(n); }
+    }
+  } else if (p.eventType === 'UPDATE'){
+    const i = msjs.findIndex(m => m.id === n.id); if (i >= 0) msjs[i] = { ...msjs[i], ...n };
+  } else { cargar(); return; }
+  if (enPantalla()) pintar();
+}
+function suscribir(){
+  const s = suc(); if (!s || typeof getSbClient !== 'function') return;
+  try{
+    if (canal) getSbClient().removeChannel(canal);
+    canal = getSbClient().channel('mensajes-sucursal')
+      .on('postgres_changes', { event:'*', schema:'public', table:'mensajes', filter:'sucursal=eq.' + s }, alCambio)
+      .subscribe();
+  }catch(e){}
+}
+
+/* Arranque: cuando ya se sabe la sucursal de la cuenta */
+const aplicarOrig = window.accountApplyBranch;
+if (typeof aplicarOrig === 'function'){
+  window.accountApplyBranch = function(...a){
+    const r = aplicarOrig.apply(this, a);
+    if (suc()){
+      if (!canal) suscribir();
+      if (enPantalla()) cargar(); else contar();
+      if (abrirAlEntrar){ abrirAlEntrar = false; setTimeout(() => uxIr('mensajes'), 0); }
+    }
+    return r;
+  };
+}
+/* Respaldo por si el tiempo real se cae: revisar cada 45 s y al volver a la app */
+const revisar = () => { if (!visible() || !suc()) return; if (enPantalla()) cargar(); else contar(); };
+setInterval(revisar, 45000);
+document.addEventListener('visibilitychange', revisar);
+/* Al tocar la notificación con la app ya abierta */
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.tipo === 'abrir' && /[?&]tab=mensajes\b/.test(String(d.url || '')) && suc()) uxIr('mensajes');
+});
+{
+  const ta = $('msj-texto');
+  if (ta){
+    ta.addEventListener('input', ajustar);
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) msjEnviar(e); });
+  }
+}
+}
 </script>
 <script src="./push.js"></script>
 </body>

@@ -105,6 +105,44 @@ async function enviarDisponibles(){
  }
  return {disponibles_enviados:enviados,disponibles_fallidos:fallidos,disponibles_eliminados:eliminados};
 }
+async function enviarMensajes(){
+ let enviados=0,fallidos=0,eliminados=0;
+ try{
+  const r=await db!.rpc('push_mensajes_reclamar');
+  if(r.error)return {mensajes_error:'Falta correr 15-mensajes.sql o revisar sus permisos.'};
+  for(const m of (r.data||[]) as {sucursal:string,cantidad:number,ultimo:string}[]){
+   const texto=String(m.ultimo||'').replace(/\s+/g,' ').trim();
+   const cuerpo=(texto.length>140?texto.slice(0,137)+'…':texto)+(m.cantidad>1?' (+'+(m.cantidad-1)+' más)':'');
+   const subs=await db!.rpc('push_dispositivos_sucursal',{p_sucursal:m.sucursal});
+   if(subs.error){fallidos++;continue;}
+   await Promise.all(((subs.data||[]) as any[]).map(async(row)=>{
+    try{
+     if(!endpointAllowed(row.endpoint)){fallidos++;return;}
+     await webpush.sendNotification({endpoint:row.endpoint,keys:{p256dh:row.p256dh,auth:row.auth}},JSON.stringify({
+      title:'Mensaje del almacén',
+      body:cuerpo,
+      tag:'mensaje-'+m.sucursal,
+      url:appUrl+(appUrl.includes('?')?'&':'?')+'tab=mensajes'
+     }),{TTL:86400,urgency:'high',timeout:8000});
+     enviados++;
+    }catch(error){
+     const code=Number((error as {statusCode?:number}).statusCode);
+     if(code===404 || code===410){
+      const removed=await db!.from('push_subscriptions').delete().eq('endpoint',row.endpoint);
+      if(removed.error)fallidos++;else eliminados++;
+     }else{
+      fallidos++;
+      console.warn('Fallo de envío push (mensaje). Estado del proveedor:',Number.isFinite(code)?code:'sin código');
+     }
+    }
+   }));
+  }
+ }catch{
+  return {mensajes_enviados:enviados,mensajes_fallidos:fallidos+1,mensajes_eliminados:eliminados};
+ }
+ return {mensajes_enviados:enviados,mensajes_fallidos:fallidos,mensajes_eliminados:eliminados};
+}
+
 async function diagnostics(){
  const issues=[...problems];let count:number|null=null;
  if(db){
@@ -145,9 +183,10 @@ Deno.serve(async(req:Request)=>{
   }
   // La base de datos llama con {disponibles:true} en el momento de una
   // entrada: solo se mandan los "ya hay disponible", no el aviso diario.
+  if(!test && body?.mensajes===true)return json({todo_bien:true,...await enviarMensajes()});
   if(!test && body?.disponibles===true)return json({todo_bien:true,...await enviarDisponibles()});
   // En la revisión normal (cron) también se mandan, como respaldo.
-  const disponibles=test?{}:await enviarDisponibles();
+  const disponibles=test?{}:{...await enviarDisponibles(),...await enviarMensajes()};
   const rows:any[]=[];
   // Leer todas las páginas; no perder dispositivos por el límite de 1000 filas.
   for(let start=0;;start+=500){

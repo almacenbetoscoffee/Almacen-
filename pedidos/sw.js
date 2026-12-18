@@ -64,7 +64,11 @@ self.addEventListener('notificationclick', event => {
   event.waitUntil((async () => {
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const v of ventanas) {
-      if (new URL(v.url).origin === self.location.origin && 'focus' in v) return v.focus();
+      if (new URL(v.url).origin === self.location.origin && 'focus' in v) {
+        // La app ya está abierta: decirle a qué pestaña ir (por ejemplo, Mensajes).
+        try { v.postMessage({ tipo: 'abrir', url: destino.href }); } catch (e) {}
+        return v.focus();
+      }
     }
     return self.clients.openWindow(destino.href);
   })());
