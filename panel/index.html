@@ -4243,6 +4243,10 @@ th{background:var(--sf)!important;}
 @media (max-width:820px){.caja-tema button{width:44px;height:38px;}}
 }
 </style>
+<style id="ui-icon-fix">
+/* El emoji original escondido se queda dentro de su ícono (si no, ensancha la página en iPhone) */
+.ui-icon{position:relative}
+</style>
 </head>
 <body data-account-mode="admin">
 <section id="account-gate" aria-labelledby="account-title">

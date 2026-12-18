@@ -20,17 +20,6 @@ Ideas acordadas para hacer más adelante. Al retomar una, se borra de aquí cuan
 
 **Por decidir al retomarlo:** si los mensajes pueden ligarse a un pedido (por ejemplo "¿me mandas 2 más de esto?"), si se permiten fotos, y cuánto tiempo se guardan.
 
-## Ajuste a pantallas de teléfono en Pedidos
-
-**Qué pasa:** en iPhone (captura del 18 de diciembre, SUCURSAL 35, pestaña Pedir) la página se recorre hacia los lados: el encabezado, el buscador y las tarjetas quedan cortados a la izquierda y sobra un espacio vacío a la derecha. Apareció después del rediseño con pestañas.
-
-**Por revisar:** qué elemento queda más ancho que la pantalla y empuja la página hacia un lado. Sospechosos:
-- las filas de chips (frecuentes y categorías);
-- la barra del carrito y la hoja "Revisa tu pedido", que están fijas en la pantalla;
-- el lector de la cámara (`#reader-wrap`).
-
-Probar en tamaño iPhone que nada se salga de la pantalla (que no se pueda recorrer hacia los lados) y bloquear el desplazamiento horizontal de la página.
-
 ## Otros pendientes
 - Limpiar los pedidos viejos que siguen "En camino" porque nadie los marcó como recibidos (SUCURSAL 35 tenía 34), sin tocar los del día.
 - Revisar en un teléfono real que la pestaña Bodega del rediseño muestre bien qué está pendiente y qué ya está hecho.

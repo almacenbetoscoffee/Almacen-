@@ -2311,6 +2311,16 @@ body.ux-sheet-open .cart-bar{display:none!important}
 .ux-task.open .ux-task-body{display:block}
 @media (prefers-reduced-motion:reduce){.ux-chev{transition:none}}
 
+
+/* Ajuste a pantallas de teléfono: las filas de chips se deslizan por dentro y la página nunca se mueve de lado */
+html,body{overflow-x:clip;max-width:100%}
+.container,.card,#pantalla-principal,#daily-order{min-width:0;max-width:100%}
+.cat-chips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%;min-width:0;scroll-padding-inline:4px}
+.cat-chips::-webkit-scrollbar{display:none}
+.cat-chips>*{flex:none}
+
+/* El emoji original escondido se queda dentro de su ícono (si no, ensancha la página en iPhone) */
+.ui-icon{position:relative}
 </style>
 <script id="ux-nav">
 {
