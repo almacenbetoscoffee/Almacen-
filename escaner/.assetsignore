@@ -1,3 +1,4 @@
+# Archivos de la carpeta que NO se publican en el Worker "scaner-almacen".
 wrangler.jsonc
 .assetsignore
 .wrangler
