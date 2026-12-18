@@ -428,7 +428,10 @@ button:focus-visible{outline:3px solid #347de9;outline-offset:3px;}
       <div class="card">
         <h2 style="font-size:16px;margin-bottom:4px;">📋 Tus pedidos</h2>
         <p class="hint" style="margin-bottom:12px;">Sucursal: <b id="historial-sucursal">—</b></p>
-        <button class="btn btn-secondary btn-sm" onclick="cargarHistorial()">🔄 Actualizar</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="volverAPrincipal()" style="flex:1;">← Volver al pedido</button>
+          <button class="btn btn-secondary btn-sm" onclick="cargarHistorial()" style="flex:1;">🔄 Actualizar</button>
+        </div>
       </div>
       <div id="historial-lista"></div>
       <button class="link-btn" onclick="volverAPrincipal()" style="width:100%;text-align:center;margin-top:6px;">← Volver</button>
