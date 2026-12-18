@@ -10,7 +10,7 @@ Sistema de inventario de BETO'S COFFEE: almacén central y cuatro sucursales
 | `panel/` | Panel del almacén: stock, pedidos de sucursales, stock objetivo, reportes, tickets térmicos | Administrador (computadora o iPhone) |
 | `pedidos/` | App de Pedidos: hacer pedido, "Mi bodega" (salida de turno, recibir pedidos, conteo), pedido sugerido, avisos | Sucursales (teléfono) |
 | `escaner/` | Escáner del almacén: entradas y salidas con QR propios y códigos de barras de proveedor | Almacén (teléfono) |
-| `supabase/sql/` | Cambios a la base de datos (07 al 12) | Se corren en Supabase → SQL Editor |
+| `supabase/sql/` | Cambios a la base de datos (07 al 13) | Se corren en Supabase → SQL Editor |
 | `supabase/edge-function/` | Función `recordatorio-pedidos`: aviso diario y "Ya hay disponible" por notificación push | Supabase → Edge Functions |
 
 Cada app es una sola página HTML.
@@ -52,6 +52,7 @@ correr sin romper nada.
 4. `10-avisos-disponible.sql`: aviso de "Ya hay disponible" (usa los secretos del Vault `pedidos_push_function_url` y `pedidos_push_cron_secret`).
 5. `11-bodega-sucursal-turnos.sql`: stock objetivo y salida de turno de cada sucursal.
 6. `12-empaque-surtido.sql`: empaque de surtido para redondear el pedido sugerido.
+7. `13-candado-movimientos-panel.sql`: candado contra movimientos duplicados del panel (necesita el 09). Con él, cada captura del panel se registra una sola vez aunque la señal falle; si no hay señal queda "⏳ pendiente" y se reenvía sola.
 
 Los SQL anteriores al 07 (tablas base, cuentas, push) se instalaron antes de
 este repositorio y no están aquí.

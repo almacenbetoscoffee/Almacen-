@@ -4621,6 +4621,113 @@ async function sbDelete(table, match){
   return await sbFetch(`${table}?${match}`, { method:'DELETE' });
 }
 
+/* ---- Candado de movimientos manuales (requiere SQL 13) ----
+   Cada captura lleva una referencia única (p_ref). El servidor guarda esa
+   referencia: si el mismo envío llega dos veces (señal lenta, reintento),
+   se registra UNA sola vez. Antes de enviar, el movimiento se anota en
+   este navegador; si no hay señal se queda "⏳ pendiente" y se reenvía solo. */
+const MOV_PENDIENTES_KEY = 'panel-movimientos-pendientes-v1';
+let promesaEnvioMov = null;
+let avisoFaltaSql13 = false;
+const refsMovRechazadas = new Set();
+function leerPendientesMov(){
+  try{ const v = JSON.parse(localStorage.getItem(MOV_PENDIENTES_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+  catch(e){ return []; }
+}
+function guardarPendientesMov(lista){
+  try{ localStorage.setItem(MOV_PENDIENTES_KEY, JSON.stringify(lista)); }catch(e){}
+}
+function agregarPendienteMov(p){ const l = leerPendientesMov(); l.push(p); guardarPendientesMov(l); }
+function quitarPendienteMov(ref){ guardarPendientesMov(leerPendientesMov().filter(p=>p.ref!==ref)); }
+function nuevaRefMovimiento(){
+  const azar = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
+  return 'panel-' + azar;
+}
+// Respuesta: {ok,id} | {reintentar,error} | {falta_sql,error} | {rechazado,error}
+async function enviarMovimientoSeguro(p){
+  let res;
+  try{
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/almacen_registrar_movimiento`, {
+      method:'POST',
+      headers:{ 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + await accountToken(), 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        p_ref: p.ref, p_tipo: TIPO_MOV_A_DB[p.tipo] || p.tipo, p_producto_id: p.productoId,
+        p_cantidad: p.cantidad, p_fecha: p.fecha, p_sucursal: p.sucursal || null
+      })
+    });
+  }catch(e){ return { reintentar:true, error:'sin conexión' }; }
+  if(res.ok){
+    let d = null; try{ d = await res.json(); }catch(e){}
+    return { ok:true, id: d && d.id };
+  }
+  let body = {}; try{ body = await res.json(); }catch(e){}
+  const msg = body.message || ('Error de Supabase (' + res.status + ')');
+  if(res.status >= 500 || res.status === 408 || res.status === 429 || res.status === 401 || res.status === 403){
+    return { reintentar:true, error:msg };
+  }
+  if(body.code === 'PGRST202' || /Tipo de movimiento no válido/.test(msg)) return { falta_sql:true, error:msg };
+  return { rechazado:true, error:msg };
+}
+function enviarPendientesMov(){
+  if(promesaEnvioMov) return promesaEnvioMov.then(()=>enviarPendientesMov());
+  if(!backendUrl || leerPendientesMov().length === 0) return Promise.resolve();
+  promesaEnvioMov = (async ()=>{
+    let cambio = false, recuperados = 0;
+    for(const p of leerPendientesMov()){
+      const r = await enviarMovimientoSeguro(p);
+      const lista = state.movimientos[p.tipo] || [];
+      const reg = lista.find(x=>x.ref===p.ref);
+      if(r.ok){
+        quitarPendienteMov(p.ref);
+        if(reg){ if(r.id) reg.id = r.id; delete reg.pendiente; }
+        if(p.intentos) recuperados++;
+        cambio = true;
+      }else if(r.rechazado){
+        quitarPendienteMov(p.ref);
+        refsMovRechazadas.add(p.ref);
+        state.movimientos[p.tipo] = lista.filter(x=>x.ref!==p.ref);
+        const prod = state.productos[p.productoId];
+        toast('No se guardó ' + (prod ? prod.nombre : 'el movimiento') + ' · ' + p.cantidad + ': ' + r.error, 'err');
+        cambio = true;
+      }else{
+        guardarPendientesMov(leerPendientesMov().map(x=>x.ref===p.ref ? { ...x, intentos:(x.intentos||0)+1 } : x));
+        if(r.falta_sql && !avisoFaltaSql13){
+          avisoFaltaSql13 = true;
+          toast('Falta instalar en Supabase el archivo 13-candado-movimientos-panel.sql. Los movimientos quedan pendientes y se envían en cuanto lo instales.', 'err');
+        }
+        break; // sin señal o falta el SQL: se intenta más tarde, en orden
+      }
+    }
+    if(recuperados) toast(recuperados===1 ? '✅ Se envió 1 movimiento que estaba pendiente' : '✅ Se enviaron ' + recuperados + ' movimientos que estaban pendientes', 'ok');
+    if(cambio) renderTodo();
+  })().finally(()=>{ promesaEnvioMov = null; });
+  return promesaEnvioMov;
+}
+// Después de traer datos del servidor, los pendientes de este navegador
+// se vuelven a mostrar (todavía no existen allá).
+function reponerPendientesMov(){
+  leerPendientesMov().forEach(p=>{
+    const lista = state.movimientos[p.tipo];
+    if(!lista || lista.some(x=>x.ref===p.ref)) return;
+    const reg = { id:'local-p-' + p.ref, ref:p.ref, productoId:p.productoId, cantidad:p.cantidad, fecha:p.fecha, pendiente:true };
+    if(p.sucursal) reg.sucursal = p.sucursal;
+    lista.push(reg);
+  });
+}
+// Anota el movimiento como pendiente (en pantalla y en este navegador).
+function encolarMovimiento(tipoMov, datos){
+  const ref = nuevaRefMovimiento();
+  const reg = { id:'local-p-' + ref, ref, productoId:datos.productoId, cantidad:datos.cantidad, fecha:datos.fecha, pendiente:true };
+  if(datos.sucursal) reg.sucursal = datos.sucursal;
+  agregarPendienteMov({ ref, tipo:tipoMov, productoId:datos.productoId, cantidad:datos.cantidad, fecha:datos.fecha, sucursal:datos.sucursal || null, intentos:0 });
+  state.movimientos[tipoMov].push(reg);
+  return reg;
+}
+function sigueComoPendiente(ref){ return leerPendientesMov().some(p=>p.ref===ref); }
+window.addEventListener('online', ()=>{ enviarPendientesMov(); });
+setInterval(()=>{ if(leerPendientesMov().length) enviarPendientesMov(); }, 60000);
+
 // Llama a una Edge Function de Supabase (mismo patrón de headers que sbFetch,
 // pero apuntando a /functions/v1/ en vez de /rest/v1/).
 async function sbFunctionInvoke(nombre, body){
@@ -4867,7 +4974,9 @@ function aplicarDatosRemotos(data){
     state.config = configDeRemoto(data.configuracion);
     actualizarMarcaApp();
   }
+  reponerPendientesMov();
   ultimaSincronizacion = new Date();
+  setTimeout(()=>{ enviarPendientesMov(); }, 0);
 }
 
 async function conectarBackend(){
@@ -6605,28 +6714,24 @@ async function guardarMovimiento(){
   if(!productoId){ toast('Selecciona un producto', 'err'); return; }
   if(!(cantidad > 0)){ toast('Ingresa una cantidad mayor a 0', 'err'); return; }
   const tipoMov = movActivo;
-  const reg = { id: uid(), productoId, cantidad, fecha };
-  if(tipo.conSucursal) reg.sucursal = document.getElementById('mov-sucursal').value;
-  state.movimientos[tipoMov].push(reg);
+  const datos = { productoId, cantidad, fecha };
+  if(tipo.conSucursal) datos.sucursal = document.getElementById('mov-sucursal').value;
+  const reg = encolarMovimiento(tipoMov, datos);
   document.getElementById('mov-cantidad').value = 0;
   renderTodo();
 
   if(!backendUrl){
-    toast('Guardado solo en esta pestaña: no hay conexión con Supabase', 'warn');
+    toast('⏳ Sin conexión con Supabase: quedó pendiente y se enviará en cuanto se conecte', 'warn');
     return;
   }
-  try{
-    const payload = { action:'addMovimiento', tipo:tipoMov, productoId, cantidad, fecha };
-    if(tipo.conSucursal) payload.sucursal = reg.sucursal;
-    const resp = await apiPostRemoto(payload);
-    if(resp.result && resp.result.id) reg.id = resp.result.id; // adoptamos el ID real del servidor
-    toast('Movimiento guardado: ' + state.productos[productoId].nombre + ' · ' + cantidad, 'ok');
-  }catch(err){
-    // No llegó a Supabase: se quita de la pantalla (la siguiente sincronización
-    // lo borraría de todos modos) para no aparentar que quedó registrado.
-    state.movimientos[tipoMov] = state.movimientos[tipoMov].filter(r=>r!==reg);
-    renderTodo();
-    toast('No se guardó el movimiento: ' + err.message + ' — vuelve a capturarlo.', 'err');
+  await enviarPendientesMov();
+  const nombre = state.productos[productoId] ? state.productos[productoId].nombre : 'Producto';
+  if(sigueComoPendiente(reg.ref) && avisoFaltaSql13){
+    toast('⏳ ' + nombre + ' · ' + cantidad + ' quedó pendiente: falta instalar en Supabase el archivo 13-candado-movimientos-panel.sql. Se enviará solo al instalarlo.', 'err');
+  }else if(sigueComoPendiente(reg.ref)){
+    toast('⏳ Sin señal: ' + nombre + ' · ' + cantidad + ' quedó pendiente y se enviará solo. No lo vuelvas a capturar.', 'warn');
+  }else if(!refsMovRechazadas.has(reg.ref)){
+    toast('Movimiento guardado: ' + nombre + ' · ' + cantidad, 'ok');
   }
 }
 
@@ -6646,7 +6751,7 @@ function renderHistorialMovimiento(){
         <td>${r.fecha}</td>
         <td>${prod ? escapeHtml(prod.nombre) : '(producto eliminado #' + r.productoId + ')'}</td>
         ${tipo.conSucursal ? `<td>${escapeHtml(r.sucursal||'')}</td>` : ''}
-        <td>${r.cantidad}</td>
+        <td>${r.cantidad}${r.pendiente ? ' <span title="Todavía no llega a Supabase; se reenvía solo" style="font-size:11px;color:var(--warn,#b7791f);white-space:nowrap;">⏳ pendiente</span>' : ''}</td>
         <td><button class="btn btn-ghost btn-sm" onclick='borrarMovimiento(${JSON.stringify(r.id)})'>🗑️</button></td>
       </tr>`;
     }).join('') + '</tbody>';
@@ -6655,8 +6760,24 @@ function renderHistorialMovimiento(){
 async function borrarMovimiento(id){
   // Un ID local todavía no existe en Supabase; borrar con él podía eliminar
   // otro movimiento real que tuviera ese mismo número.
-  if(esIdLocal(id)){ toast('Este registro todavía se está guardando — espera un momento y vuelve a intentar', 'warn'); return; }
   const tipoMov = movActivo;
+  const pend = state.movimientos[tipoMov].find(r=>String(r.id)===String(id) && r.pendiente);
+  if(pend){
+    const prodP = state.productos[pend.productoId];
+    const okP = await confirmModal({
+      title: '¿Descartar este pendiente?',
+      desc: `${prodP ? prodP.nombre : 'Producto #' + pend.productoId} · ${pend.cantidad} · ${pend.fecha}. Todavía no llega a Supabase y ya no se va a reenviar. Si alcanzó a llegar, aparecerá al sincronizar y lo podrás borrar.`,
+      confirmLabel: 'Descartar',
+      danger: true
+    });
+    if(!okP) return;
+    quitarPendienteMov(pend.ref);
+    state.movimientos[tipoMov] = state.movimientos[tipoMov].filter(r=>r!==pend);
+    toast('Pendiente descartado', 'ok');
+    renderTodo();
+    return;
+  }
+  if(esIdLocal(id)){ toast('Este registro todavía se está guardando — espera un momento y vuelve a intentar', 'warn'); return; }
   const reg = state.movimientos[tipoMov].find(r=>String(r.id)===String(id));
   if(!reg) return;
   const prod = state.productos[reg.productoId];
@@ -7765,30 +7886,16 @@ async function registrarPedidoAlProveedor(){
   const fecha = hoy();
   const nuevos = [];
   items.forEach(x=>{
-    const reg = { id: uid(), productoId: x.p.id, cantidad: x.cantidad, fecha };
-    state.movimientos.pedidos.push(reg);
-    nuevos.push(reg);
+    nuevos.push(encolarMovimiento('pedidos', { productoId: x.p.id, cantidad: x.cantidad, fecha }));
   });
   pedidoAjustes = {};
   toast(`Pedido registrado: ${items.length} producto${items.length===1?'':'s'}`, 'ok');
   renderTodo();
 
   if(backendUrl){
-    let sincronizados = 0;
-    for(const reg of nuevos){
-      try{
-        const resp = await apiPostRemoto({ action:'addMovimiento', tipo:'pedidos', productoId: reg.productoId, cantidad: reg.cantidad, fecha: reg.fecha });
-        if(resp.result && resp.result.id) reg.id = resp.result.id;
-        sincronizados++;
-      }catch(err){
-        // No llegó a Supabase: se quita para no aparentar que quedó registrado.
-        state.movimientos.pedidos = state.movimientos.pedidos.filter(r=>r!==reg);
-      }
-    }
-    if(sincronizados < nuevos.length){
-      renderTodo();
-      toast(`Solo se guardaron ${sincronizados} de ${nuevos.length} productos en Supabase. Los demás NO quedaron registrados: vuelve a registrarlos.`, 'err');
-    }
+    await enviarPendientesMov();
+    const quedan = nuevos.filter(r=>sigueComoPendiente(r.ref)).length;
+    if(quedan) toast(`⏳ ${quedan} de ${nuevos.length} productos quedaron pendientes por la señal. Se enviarán solos — no los vuelvas a registrar.`, 'warn');
   }
 }
 
