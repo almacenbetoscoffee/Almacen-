@@ -13,7 +13,26 @@ Sistema de inventario de BETO'S COFFEE: almacén central y cuatro sucursales
 | `supabase/sql/` | Cambios a la base de datos (07 al 12) | Se corren en Supabase → SQL Editor |
 | `supabase/edge-function/` | Función `recordatorio-pedidos`: aviso diario y "Ya hay disponible" por notificación push | Supabase → Edge Functions |
 
-Cada app es una sola página HTML. Se publica subiendo su carpeta al hosting.
+Cada app es una sola página HTML.
+
+## Publicación (Cloudflare Pages)
+
+Cada carpeta es un proyecto de Cloudflare Pages conectado a este
+repositorio: al guardar un cambio en `main`, Cloudflare publica la app sola
+en uno o dos minutos. No hay que subir archivos a mano.
+
+| Proyecto | Directorio de salida | Comando de compilación |
+|---|---|---|
+| Panel | `panel` | (vacío) |
+| Pedidos | `pedidos` | (vacío) |
+| Escáner | `escaner` | (vacío) |
+
+En cada proyecto, en *Build watch paths*, incluir solo su carpeta (por
+ejemplo `panel/*`) para que un cambio en una app no vuelva a publicar las
+otras.
+
+El escáner antes se llamaba `escaner-inventario-sucursales.html`; el archivo
+`escaner/_redirects` manda esa dirección vieja a la nueva.
 
 ## Orden de instalación de la base de datos
 
@@ -32,8 +51,10 @@ este repositorio y no están aquí.
 
 ## Pendiente de agregar
 
-- `pedidos/push.js`, `pedidos/push-config.js` y `pedidos/retry-fetch.js`: la
-  app de Pedidos los carga junto a su `index.html`.
+- `pedidos/push.js`, `pedidos/push-config.js`, `pedidos/retry-fetch.js`,
+  `pedidos/manifest.webmanifest` y `pedidos/icon-192.png`: la app de Pedidos
+  los carga junto a su `index.html`. Sin ellos no se debe conectar Pedidos a
+  Cloudflare Pages.
 
 ## Seguridad
 
