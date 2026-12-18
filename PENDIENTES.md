@@ -2,12 +2,8 @@
 
 Ideas acordadas para hacer más adelante. Al retomar una, se borra de aquí cuando quede publicada.
 
-## Mensajes entre el panel y la app de Pedidos: HECHO (falta activarlo)
-
-Hecho en el código: sección "Mensajes" en el panel, pestaña "Mensajes" en Pedidos
-y aviso push a los teléfonos de la sucursal cuando el almacén escribe.
-Para activarlo: correr `supabase/sql/15-mensajes.sql` y volver a publicar la
-Edge Function `recordatorio-pedidos`.
+## Mensajes: publicado
+Falta probarlo con un teléfono real de sucursal.
 Ideas para después: aviso push también al panel, fotos, ligar un mensaje a un pedido.
 
 ## Otros pendientes
