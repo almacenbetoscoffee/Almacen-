@@ -1,3 +1,4 @@
+# Archivos de la carpeta que NO se publican en el Worker "inventario".
 wrangler.jsonc
 .assetsignore
 .wrangler
