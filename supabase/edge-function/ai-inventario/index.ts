@@ -339,14 +339,15 @@ const INSTRUCTIONS = `Eres el asistente privado del administrador del almacén d
 // gemini-flash-latest lo mantiene Google apuntando al Flash vigente; si no existe, se prueba el respaldo.
 const DEFAULT_MODELS = [
   'gemini-flash-latest',
-  'gemini-2.5-flash'
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite'
 ];
 async function askGeminiOnce(key, model, payload) {
   let res;
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(20000),
       headers: {
         'x-goog-api-key': key,
         'Content-Type': 'application/json'
@@ -379,24 +380,49 @@ async function askGeminiOnce(key, model, payload) {
   };
 }
 function geminiError(r) {
-  if (r.reason === 'API_KEY_INVALID' || r.httpStatus === 401 || (r.httpStatus === 400 && /api key/i.test(r.message))) return new AppError('GEMINI_API_KEY no es válida. Corrige el secreto en Supabase.', 503);
-  if (r.httpStatus === 403) return new AppError('La clave de Gemini no tiene permiso para usar la API. Revisa que la API de Gemini esté habilitada en Google AI Studio.', 503);
-  if (r.httpStatus === 429) return new AppError('Se alcanzó el límite gratuito de Gemini por ahora. Espera un minuto y vuelve a preguntar; si pasa seguido, revisa el cupo en Google AI Studio.', 503);
-  if (r.httpStatus === 503 || r.httpStatus === 500) return new AppError('Gemini está temporalmente saturado. Intenta de nuevo en un momento.', 503);
-  if (r.httpStatus === 400 && /location|region|country/i.test(r.message)) return new AppError('Gemini no está disponible desde la región del servidor.', 503);
-  return new AppError(`Gemini respondió con error ${r.httpStatus}. Revisa los registros de la función.`, 503);
+  // Detalle de Google (sin la clave) para saber la causa exacta desde el panel.
+  const detalle = ` (Google: ${r.httpStatus}${r.status ? ' ' + r.status : ''}${r.message ? ' · ' + r.message.slice(0, 160) : ''}${r.model ? ' · modelo ' + r.model : ''})`;
+  if (r.reason === 'API_KEY_INVALID' || r.httpStatus === 401 || (r.httpStatus === 400 && /api key/i.test(r.message))) return new AppError('GEMINI_API_KEY no es válida. Corrige el secreto en Supabase.' + detalle, 503);
+  if (r.httpStatus === 403) return new AppError('La clave de Gemini no tiene permiso para usar la API. Revisa que la API de Gemini esté habilitada en Google AI Studio.' + detalle, 503);
+  if (r.httpStatus === 429) return new AppError('Se alcanzó el límite gratuito de Gemini por ahora. Espera un minuto y vuelve a preguntar; si pasa seguido, revisa el cupo en Google AI Studio.' + detalle, 503);
+  if (r.httpStatus === 503 || r.httpStatus === 500 || r.httpStatus === 504) return new AppError('Gemini no respondió bien ni con los modelos de respaldo. Intenta de nuevo en un momento.' + detalle, 503);
+  if (r.httpStatus === 400 && /location|region|country/i.test(r.message)) return new AppError('Gemini no está disponible desde la región del servidor.' + detalle, 503);
+  return new AppError('Gemini rechazó la consulta.' + detalle, 503);
 }
-// Prueba los modelos en orden; solo pasa al siguiente si el modelo no existe (404).
+const esperar = (ms)=>new Promise((r)=>setTimeout(r, ms));
+// Prueba los modelos en orden. Si uno está saturado (429/500/503/504) reintenta una vez y luego pasa al siguiente;
+// si no existe (404) pasa directo al siguiente. Otros errores (clave, permisos, petición) se reportan de inmediato.
 async function askGemini(key, models, payload) {
   let last = null;
-  for (const model of models){
-    const r = await askGeminiOnce(key, model, payload);
-    if (r.ok) return {
-      model,
-      body: r.body
-    };
-    last = r;
-    if (r.httpStatus !== 404) break;
+  for (const model of [
+    ...new Set(models)
+  ]){
+    for(let intento = 0; intento < 2; intento++){
+      const r = await askGeminiOnce(key, model, payload);
+      if (r.ok) return {
+        model,
+        body: r.body
+      };
+      last = {
+        ...r,
+        model
+      };
+      const saturado = [
+        429,
+        500,
+        503,
+        504
+      ].includes(r.httpStatus);
+      if (!saturado || intento === 1) break;
+      await esperar(1200);
+    }
+    if (![
+      404,
+      429,
+      500,
+      503,
+      504
+    ].includes(last.httpStatus)) break;
   }
   throw geminiError(last);
 }
@@ -541,7 +567,8 @@ Deno.serve(async (req)=>{
     }));
     // Se reenvían las partes del modelo tal cual (incluye thoughtSignature si la trae).
     const final = await askGemini(key, [
-      model
+      model,
+      ...models.filter((m)=>m !== model)
     ], {
       systemInstruction,
       contents: [
