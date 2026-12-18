@@ -201,7 +201,12 @@
         await sub.unsubscribe().catch(function(){});
         sub = null;
       }
-      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(llave) });
+      if (!sub) {
+        try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(llave) }); }
+        catch (e) {
+          throw Error('El teléfono no permitió registrar los avisos. Revisa que las notificaciones estén permitidas para esta app y que tengas conexión.');
+        }
+      }
       await guardarRegistro(sub);
       mensaje = 'Avisos activos en este teléfono. Toca "Enviar prueba" para comprobarlo.';
     } catch (e) {
