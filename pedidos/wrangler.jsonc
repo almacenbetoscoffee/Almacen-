@@ -1,0 +1,7 @@
+// Publicación automática de la app de Pedidos en el Worker "pedido-sucursales" de Cloudflare.
+// Cloudflare lee este archivo al recibir un cambio de GitHub.
+{
+  "name": "pedido-sucursales",
+  "compatibility_date": "2025-11-01",
+  "assets": { "directory": "." }
+}

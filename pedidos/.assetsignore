@@ -1,0 +1,4 @@
+# Archivos de la carpeta que NO se publican en el Worker "pedido-sucursales".
+wrangler.jsonc
+.assetsignore
+.wrangler

@@ -113,7 +113,10 @@ async function diagnostics(){
   const check=await db.rpc('push_candidates').limit(1);
   if(check.error)issues.push('No se pudo ejecutar push_candidates: ejecuta 01-tablas.sql y revisa creado_en.');
  }
- return json({todo_bien:issues.length===0,problemas:issues,dispositivos_registrados:count});
+ // La llave pública VAPID es pública por diseño: la app de Pedidos la pide
+ // aquí para registrar el teléfono, así nunca hay que copiarla a mano.
+ const vapid=/^[A-Za-z0-9_-]{87}$/.test(publicKey)?{vapid_public_key:publicKey}:{};
+ return json({todo_bien:issues.length===0,problemas:issues,dispositivos_registrados:count,...vapid});
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors()});

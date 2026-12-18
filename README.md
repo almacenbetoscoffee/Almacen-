@@ -25,11 +25,11 @@ la misma dirección de siempre. No hay que subir archivos a mano.
 |---|---|---|
 | `panel/` | `inventario` | `panel/wrangler.jsonc` |
 | `escaner/` | `scaner-almacen` | `escaner/wrangler.jsonc` |
-| `pedidos/` | `pedido-sucursales` | pendiente (faltan archivos, ver abajo) |
+| `pedidos/` | `pedido-sucursales` | `pedidos/wrangler.jsonc` |
 
 En Cloudflare, en cada Worker: **Settings → Build → Connect** al repositorio,
-rama `main`, **Root directory** con la carpeta de la app (`panel` o
-`escaner`), **Build command** vacío y **Deploy command** `npx wrangler deploy`.
+rama `main`, **Root directory** con la carpeta de la app (`panel`,
+`escaner` o `pedidos`), **Build command** vacío y **Deploy command** `npx wrangler deploy`.
 En **Build watch paths** poner solo su carpeta (por ejemplo `panel/*`) para
 que un cambio en una app no vuelva a publicar las otras.
 
@@ -56,12 +56,17 @@ correr sin romper nada.
 Los SQL anteriores al 07 (tablas base, cuentas, push) se instalaron antes de
 este repositorio y no están aquí.
 
-## Pendiente de agregar
+## Avisos de la app de Pedidos
 
-- `pedidos/push.js`, `pedidos/push-config.js`, `pedidos/retry-fetch.js`,
-  `pedidos/manifest.webmanifest` y `pedidos/icon-192.png`: la app de Pedidos
-  los carga junto a su `index.html`. Sin ellos no se debe conectar el Worker
-  `pedido-sucursales` a este repositorio.
+- `pedidos/push.js`: botones de avisos (activar, prueba, desactivar), horario
+  asignado por el almacén y baja del teléfono al cerrar sesión.
+- `pedidos/sw.js`: muestra los avisos, abre la app al tocarlos y la deja
+  guardada para abrir sin señal.
+- `pedidos/push-config.js`: dirección de la Edge Function, horas y zonas.
+- `pedidos/retry-fetch.js`: reintenta solo lecturas; nunca un envío, para no
+  duplicar pedidos.
+- La llave pública de avisos (VAPID) no se copia en ningún archivo: la app la
+  pide a la Edge Function `recordatorio-pedidos` (campo `vapid_public_key`).
 
 ## Seguridad
 
